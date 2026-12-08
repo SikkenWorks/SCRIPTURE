@@ -1,0 +1,6 @@
+{
+  "what": "A monophonic vocal and formant synth combining Cycle Exchange Synthesis (CXS) with real-time phonetic speech and singing synthesis, on-device text and phoneme editing, male and female voices, vocal blending, independent pitch and speech speed, a step sequencer and an arpeggiator.",
+  "author": "Joppe Sikken (SikkenWorks)",
+  "kinds": ["synth"],
+  "image": "SCRIPTURE.png"
+}
