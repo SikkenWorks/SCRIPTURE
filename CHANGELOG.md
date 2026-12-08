@@ -1,3 +1,7 @@
+## V0.56 — Animation assets only
+
+- Replace church screensaver with V2 and THE WITNESS with V3, nine frames each, fixed 4x4 ordered dithering to native 1-bit. Existing timing, expression mapping, intro, audio engine, storage and README unchanged. App 511,732 bytes; 69,832 bytes free. Native build and targeted regressions pass; physical timing not measured.
+
 ## V0.55 — The Witness
 
 - Replace the active mouth animation on PLAY, SOUND SHAPE, ENV, LFO and GLIDE with all nine exact 224x30 1-bit Witness eye sprites. Remove old runtime mouth headers, source archive, generator and obsolete visual tests. The historical changelog and user-pinned README are retained.

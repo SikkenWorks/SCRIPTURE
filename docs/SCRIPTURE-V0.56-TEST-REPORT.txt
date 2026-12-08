@@ -1,0 +1,29 @@
+SCRIPTURE V0.56 — animation-only update, based on V0.55
+Assets: nine 240x240 church V2 frames and nine 224x30 Witness V3 frames, in original numbered order. The supplied indexed PNGs contain 5 and 12–13 grayscale colors respectively, not true 1-bit images. Converted using fixed 4x4 Bayer ordered dithering (threshold = (matrix + 0.5) * 16), preserving pure black and white pixels exactly and approximating gray pixels. No resizing. Converted PNGs are the source archives in assets. Pixel comparisons are against these converted images, not the original grayscale pixels.
+Existing screensaver timing (180ms per frame), idle/wake, renderer and Witness expression mapping/runtime are unchanged. No audio code, DSP, storage, intro, or README changes. Only the two visual data headers and source archives, version strings, build/release metadata, installer payload and test/release documentation were updated. The native app is 511732 bytes (+30592 vs V0.55); 69832 bytes free (68.20 KiB). All ELF section sizes except .text unchanged. No extra static RAM or audio buffers; actual LCD/UI CPU time and hardware DMA stability not measured. The new church asset has more changed bytes than before, so foreground decoding work can differ. This is not a measured overall CPU-neutral claim. No independent physical testing of V0.56. Full historical regression suite not rerun.
+
+Native build and app audit passed. V0.55 original project files were compared by SHA-256 before release documentation changes: only the two asset archives, two generated frame headers, versioned build and UI files, packaging script, manifest, native build artifacts and installer differ. README is also byte-identical to the user-provided README(6).md.
+
+Current regression output:
+PASS 9 exact native frames, all normal pages, wrap/skip/25ms-clock tests
+PASS all 518400 source pixels exactly identical to native renderer
+PASS 143 rendered frames; original logo and initial BIOS frames preserved
+audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 45 native rendered frames; 98304 real-engine UI snapshots; audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 45 exact native Witness strips, 302400 pixels
+PASS normal 2115584 PCM bytes
+PASS xnormal 2115584 PCM bytes
+PASS grouped 2115584 PCM bytes
+PASS dry 2115584 PCM bytes
+PASS dryshape 2115584 PCM bytes
+PASS held 2115584 PCM bytes
+PASS heldx 2115584 PCM bytes
+PASS multishape 12693504 PCM bytes
+PASS xshape 2115584 PCM bytes
+PASS exact native EDIT branch: tap apply, 650ms hold, release, choose, confirm, replace, HOME held/cancel, empty rejection, late release, time wrap, 2304 slot choices
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS independent syllable and sibilance settings survive actual global/preset flash codec and rename
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+PASS exact embedded bytes, real package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+README.md: OK
