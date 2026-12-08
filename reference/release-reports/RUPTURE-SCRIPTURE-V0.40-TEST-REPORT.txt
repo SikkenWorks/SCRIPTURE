@@ -1,0 +1,28 @@
+RUPTURE SCRIPTURE V0.40 — SYLLABLE CROSSFADES / DIRECT PHRASE EDIT
+Native engineering candidate, December 2026
+
+Changes
+- FX short press opens WORD ADSR. SEL cycles WORD ADSR, WORD CROSSFADES and SYLLABLE CROSSFADES. Long FX retains BEND.
+- Syllable page: K1 SYLL IN, K2 SYLL OUT, K3 PHONE XF, K4 WORD XF; all 0–100 ms. K3/K4 share the original parameters. Defaults 24/24/24/40 ms. Legacy settings lacking both new tags inherit the existing PHONE XF for both syllable controls. Values are stored in formerly unused rotary fields, without expanding project records or re-enabling effects.
+- Connected PHRASE/SING/ONCE/LOOP: independent anticipation and arrival at internal syllable boundaries, with word-boundary priority and explicit pauses preserved. WORD gets within-word syllable articulation. SYLLABLE uses separate note-triggered units with fade-in/out at least as long as WORD ADSR attack/release. No simultaneous second voice or new buffer. Zero is minimum de-click, not necessarily a hard switch. Effective timings can be bounded by phoneme length and consonant safeguards; short-note release is also bounded by NOTE ADSR.
+- EDIT opens phrase QWERTY directly on ordinary instrument screens. SEL on SCRIPT toggles detailed phones, and SEL on VOICE still opens the text editor. Project-library EDIT rename is retained; modal name/storage screens retain their functions. HOME cancels, SAVE applies. EDIT on phrase bank opens current live phrase text, cancelling pending bank notice.
+
+Verified in this turn (individual commands; combined runner supplied)
+- JieLi native build repeated: app.bin byte-identical.
+- Application 542704 / 581564 bytes, headroom 38860 bytes (37.949 KiB), +1448 bytes vs V0.39.
+- 10201 independent boundary/codec combinations, 101 legacy migrations, 128 rendered mode/profile/boundary scenarios, independent syllable envelope. Normal and ASan/UBSan passed.
+- Actual flash project and preset codec retained independent syllable values; old project rename and interrupted transaction tests passed, including 100000 keyboard events.
+- Original memory/format tests passed, including normal and sanitized builds, old RUPTURE migration and protected regions.
+- SING: 10 scenarios; live phrase switch/delete: 6 scenarios; WORD ADSR/modes/joins/gap/FX-bypass/settings: 706 cases passed.
+- Dry CXS regression SHA256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08, PCM-identical.
+- New native UI rendered 4 screenshots (WORD ADSR, WORD CROSSFADES, SYLLABLE CROSSFADES, phrase QWERTY) and visually inspected. These are native renderer states, not hardware button tests.
+- WebInstaller embedded exact packaged bytes, verified package hash/product, backup consent, mock reboot, tamper rejection and missing edition rejection. OTA progress coverage passed.
+- Native simulated OTA CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015.
+- 143 intro frames preserved. Package identity FM-1_2717; boot header and OTA loader unchanged. CORE2 remains disabled.
+- Project cleanup: previous distributable removed from project root, prior test report archived, intermediate build/cache removed, full sources and historical tests retained.
+
+Limitations
+Physical FM1 button, flash, installation, DMA timing and perceived speech quality not tested. No claim of independently verified improved intelligibility or lower CPU load. Grouped WORD/SYLLABLE audio intentionally changes at affected boundaries; original grouped parity hash is therefore not a gate. Full historical regression suite not rerun. SYLL IN/OUT are global/preset controls, not independent settings per individual syllable; existing stored phrase text/boundaries remain compatible. Older firmware ignores new controls. Native DSP is monophonic: these are articulation and gain transitions, not dual-voice overlap.
+
+App SHA256: 8d6c9090485e73db00d6dc42b49c1a599551c03b8d81d93ce78908d0e84eda77
+FWSC SHA256: 99270d45628aaf3e1d9ecd69cea1d2a335934e17b0a61f3dbb95e90148109154

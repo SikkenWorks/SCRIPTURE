@@ -1,0 +1,39 @@
+RUPTURE SCRIPTURE V0.38 — CONTINUOUS VOCAL FLOW
+Engineering test candidate. Hardware validation outstanding.
+
+CHANGES
+- Six ordinary connected profiles use one clause-level vowel-nucleus contour across word boundaries. Pitch targets are retained through consonants and reset on explicit SIL; final targets depend on punctuation. Pitch contour is smoothed and scaled by HUMANIZE. SING never applies spoken pitch targets. Pressure is a bounded, slow gain proxy, not a physical lung model.
+- V/Z/ZH retain more periodic excitation and continuous connected vibrato; speech vowel onset recovers faster when coming from low voicing. TH/DH targets and noise route are unchanged.
+- SING bounded level correction measures pre-word-ADSR, pre-voice-gain voiced magnitude, multiplied by nominal calibrated gain at the control rate. Fast and slow averages, Q7 correction range 112–144 (-1.16 to +1.02 dB), one gain step per 128 samples at most. No correction of unvoiced/silence; resets at explicit pause/new trigger/profile/source change. Ordinary sung human source only, not external/mixed CXS. Full 16-sample intervals use a shift, short intervals divide by sample count; correction ratio division at most every 128 samples. Existing 660-entry pitch calibration table remains exact. No added FX, oscillator, resonator or sample buffer.
+- Host ScriptureVoice 448 -> 472 bytes. Native app +1760 bytes versus 0.37. This is extra DSP work; no claim of faster native execution. Replaces repeated final-vowel lookahead with once-per-clause scan. No storage format change.
+
+NATIVE BUILD
+Application 539704 bytes / 581564; headroom 41860 bytes (40.88 KiB).
+App SHA256 3bda4ef836930dadbc8c4c023e76e570c136385c6f7d410531f4c7957c552779
+Firmware 610086 bytes, SHA256 3bf6d249ad789d81ccc9e88ad8a8a639ce021504b1d15ab790bd80b36ad3786b
+Identity FM-1_2717; reference boot header and OTA loader exact. Native JieLi storage/updater/uac48 build and byte-identical repeat build PASS. CORE2 disabled.
+
+TARGETED REGRESSIONS (executed on host)
+- ASan/UBSan: 36 clause contours, 10 bounded synthetic level tests, 2016 actual scheduler mode/profile/rate/source/humanize combinations.
+- ASan/UBSan: 3456 dental source, 2880 dental-vowel pairs, 9728 dental boundaries; 85176 phone transitions, 18276 active frication crossfades; 80 consonant color cases and 576 trajectories.
+- ASan/UBSan: 480 exact base bands, 8712 cubic gestures, 5808 live sonorant pairs, 1600 gain anchor cases, 24576 cache parity samples. 660 reproducible existing singing gain values.
+- 706 word envelope/mode/join/gap/FX-bypass/settings cases in normal and sanitizer builds. 10 native SING scenarios; six live phrase switch/delete SING cases (legacy FX configuration bypassed). Text 1083 lexicon entries, 2000 fuzz inputs, overflow/empty transactional rejection, repeated word triggers. 10201 mixer pairs, both priorities; grouped note-off/overlap/fallback; 896 CH/JH end tapers and BITCH phonemes.
+- Byte-identical grouped reference PCM SHA256 58f1fb08ffe4afdb2701824ac252a74657d5d26993be57ff517e948b4ac8cbfe; dry CXS PCM SHA256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08 (528896 stereo frames each).
+- Normal and sanitized storage tests: V0.9 fixture exact, word ADSR codec, phrase slots, 78030 sparse navigation, 2304 deletion cases, RUPTURE V2.1.5 dual bank migration, EWW8 takeover, interrupted erase/program retry, FSMP and protected flash ranges, 48216 legal step combinations, 256 full-field roundtrips and eight factory templates, SCR1 A/B and failure recovery.
+- 143 intro frames retained; original logo and unmodified DOS frames preserved.
+- Exact embedded bytes, product/hash, backup consent, mock reboot, tamper rejection and missing edition rejection PASS. OTA progress coverage PASS. Native OTA staging CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015. Not a physical flash/boot test.
+
+A/B METRICS
+Native host stereo renderer, 44.1 kHz, no normalization or post FX. Same note and settings, left channel, 441-sample RMS windows; active windows > max(5, 5% of each case peak RMS). Mean absolute adjacent active-window dB change and active RMS P90-P10 dB spread. Each case 1033 blocks of 128 frames. Compare V0.37 -> V0.38. A/B per phrase: old, 0.5s silence, new, 0.5s silence. Main demo is new only.
+Phrase                        Adjacent dB change        RMS spread dB
+GET THE MOTHERLODE           2.101 -> 1.923             5.092 -> 4.886
+WE ARE NOT ALONE             1.669 -> 1.568             7.190 -> 6.996
+HELLO WORLD                  1.962 -> 1.940             11.275 -> 11.356
+SING WITH ME                 0.681 -> 0.686             3.619 -> 3.327
+18 SING scenarios: SING WITH ME, six profiles x MIDI 48, 60, 72, identical note transitions.
+Mean adjacent change: 0.558 -> 0.559 dB; 8/18 improved.
+Mean active RMS spread: 5.904 -> 4.882 dB; 17/18 improved.
+This supports better overall sung level balance, not uniformly smoother transitions. Three spoken examples have lower short transition metric. The first proposed faster sung onset and more aggressive static calibration were rejected after worse metrics; the earlier pitch table is retained. The final implementation uses slow bounded normalization only in ordinary pure-human singing. No subjective listener/ASR study, no claim of intelligibility or fully natural speech.
+
+LIMITATIONS
+Physical FM1 DMA/CPU/audio-stop reliability and physical OTA/flash unverified. Full historical regression suite not rerun; above targeted regressions executed. Real browser/MIDI hardware not exercised. No new UI controls or stored settings; the new contour uses existing HUMANIZE, existing WORD ADSR and CROSSFADE controls stay unchanged. SING level compensation is automatic and fixed-bounded. More flash and DSP state, not measured native CPU optimization. This is not a physiological vocal-tract simulation or neural TTS.

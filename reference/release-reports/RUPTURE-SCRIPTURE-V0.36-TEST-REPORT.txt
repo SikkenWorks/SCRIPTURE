@@ -1,0 +1,98 @@
+RUPTURE SCRIPTURE V0.36 — HUMAN ARTICULATION ENGINE
+Engineering test candidate. Hardware verification required.
+
+Articulation: existing three formants follow bounded cubic trajectories at the
+16-sample control rate, with exact endpoints, no filter reset, and independent
+anticipatory weights for F1 (jaw/opening), F2 (tongue/rounding) and F3
+(rhotic/front cavity). These are acoustic proxies, not literal physical tongue,
+lip or jaw simulation. Six ordinary connected profiles only. PHONE/WORD XF
+are nominal anticipation windows; actual motion may span up to 2.5x nominal,
+limited to 3/4 of phone duration, with 128-sample minimum de-clicking. Short
+obstruent/onset arrivals have nominal cap 12 ms; /h/ cap 10 ms. Sonorants
+retain more voicing, nasal oral energy, and vibrato memory across short gaps.
+Intentional closures and pauses remain. Grouped/manual/character modes retain
+prior fresh-state behavior. WORD ADSR, LINK, SING gap, FX bypass and storage
+codec are preserved. No new oscillator, resonator, compressor or audio buffer.
+
+SING calibration: 660 offline RMS measurements, six normal profiles, five
+pitch anchors C2 through C6, 22 sonorants. Correction is 75% of dB deviation
+from the profile/pitch median vowel level (nasals -1.5 dB target, other
+sonorants -0.5 dB), clamped nominal 0.78..1.35, quantized Q7, smoothly
+interpolated between pitches and existing diphthong stages. Correction fades
+out as external CXS excitation takes over. Not AGC. CSV in reference, offline
+measurement harness and table generator in tests/tools. Exact fixture
+reproduction and 660 generated values verified.
+
+Optimizations: lossless coefficient dictionary, 480 base formant records,
+56 distinct R/B pairs: 2880 -> 1664 bytes (1216 B saved, 42.2%). All records
+exactly reconstructed. Cache pitch-dependent glottal alpha in existing band
+selection and singing calibration by profile, phone, stage and pitch.
+24,576 exact cached source samples; complete four-example PCM unchanged by
+cache-only change. Stable pitch avoids repeated alpha and calibration math.
+Voice host struct 408 -> 448 B (+40 B, no audio buffers).
+Host timing only: GCC -O2, 18-example multi renderer, five alternating runs;
+median child user CPU 0.157292 -> 0.151610 s (~3.6% lower). Small, noisy
+host benchmark; not a measurement of native CPU/ISR or worst-case DMA load.
+
+Native build: JieLi pi32v2, storage, updater, UAC48, CPU1 off.
+App 537928 / 581564 bytes; 43636 B free (42.61 KiB).
+V0.35 app 536516 B; V0.36 increases by 1412 B overall despite table savings.
+Repeat build cmp passed. Boot header and OTA loader unchanged.
+Package ID FM-1_2717; SHA256 98f8e9251a02622ee8a85bde9d1e9ab557b73d4c403275cfea82227e8b72be80.
+App SHA256 69fe8db00c1b2f80e9becf18b79fd39c4d23a4f66f88cf41ffe8611ff9bdd103.
+
+Host tests performed:
+- 480 exact base band records; 8712 bounded cubic trajectories;
+  5808 live SING/PHRASE sonorant pairs; 1600 gain anchor checks;
+  24576 exact cached glottal source samples, ASan/UBSan.
+- 706 word envelope/mode/join/gap/FX-bypass/settings cases, optimized and
+  ASan/UBSan; all eight modes; four hostile old FX PCM comparisons.
+- 10 native SING/legacy note scenarios; six live phrase switch/delete SING
+  scenarios in human, external and hybrid routes (legacy FX now bypassed).
+- 1083 lexicon entries, 2000 fuzz inputs, 10201 mix pairs, 896 CH/JH end tapers,
+  grouped short-note behavior, overlap advance and fallback.
+- 4200 mode/profile/vowel/throat scenarios, 240 diphthong transitions incl.
+  live THROAT changes, 85176 foneem transitions, 14640 active frication
+  crossfades, 80 color/mode cases, 576 connected trajectories,
+  2560 voice/pitch cases and 1536 phase-window checks, ASan/UBSan.
+- Grouped and dry CXS each 528896 stereo frames byte-identical to V0.35.
+  Group SHA256 58f1fb08ffe4afdb2701824ac252a74657d5d26993be57ff517e948b4ac8cbfe.
+  Dry SHA256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08.
+- Storage normal and sanitized: WORD ADSR/crossfade codec, V0.9 exact fixture,
+  eight phrases, 78030 navigation cases, 2304 deletion cases, RUPTURE V2.1.5
+  codec-generated dual bank migration, interrupted erase and program retries,
+  readback failure, protected flash, 48216 step combinations, 256 full-field
+  roundtrips and eight factory templates.
+- Installer exact embedded bytes, package ID/hash, backup consent, mock reboot,
+  tamper and missing-edition rejection; OTA progress coverage passed.
+- Native simulated OTA CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1
+  BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015.
+- All 143 rendered intro frames preserved. UI code changed only version string;
+  no new screenshot validation this iteration.
+
+Native PCM renders 44.1 kHz stereo. Equal lengths, no independent normalization,
+1 s silence between V0.35 and V0.36 in connected A/B. Four phrases, same
+settings, 20 ms RMS blocks; only adjacent pairs whose RMS exceeds 100 int16
+units; mean absolute dB change and 90th–10th percentile active RMS range:
+Phrase                        Adjacent dB old -> new   Range dB old -> new
+GET THE MOTHERLODE            1.218 -> 1.072             5.743 -> 5.068
+WE ARE NOT ALONE              1.366 -> 1.309             6.621 -> 6.702
+HELLO WORLD                   1.479 -> 1.426             7.824 -> 7.241
+SING WITH ME                  0.464 -> 0.448             3.936 -> 3.608
+Mean                          1.132 -> 1.063             6.031 -> 5.655
+Additional SING WITH ME: six voice profiles x three notes (MIDI 48,60,72),
+with overlapping +5/+10 notes and HOLD; 18 scenarios. Adjacent dB change
+mean 0.621 -> 0.616 (8/18 individually improved); active range mean 6.234
+-> 5.802 dB (10/18 individually improved). Not a uniformly better result.
+SING-AB WAV contains six paired examples in order MALE 1 C3,C4,C5 and
+FEMALE 1 C3,C4,C5; old then new with 0.25 s pauses. Rendered audio not
+perceptually scored. These metrics do not measure intelligibility.
+
+Limitations: no physical FM1, real browser MIDI, or hardware CPU/DMA/AUDIO STOP
+validation; no independent human listening test. Combined regression runner
+hit tool time limit in storage; storage, OTA, intro and remaining checks were
+then run separately and passed. Full historical version-specific suites not
+re-run (some historical expectations intentionally obsolete). CORE2 off.
+Versioned code and tests retained, previous demo archived, current source
+and firmware packaged, intermediates removed. Reproduce current targeted
+regressions with sh tools/run_scripture_v036_tests.sh.

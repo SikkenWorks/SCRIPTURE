@@ -1,0 +1,57 @@
+RUPTURE SCRIPTURE V0.39 — PROJECT QWERTY & SAFE RENAME
+Engineering candidate. Native hardware not verified.
+
+Implementation:
+- First new project SAVE / empty slot opens native 240x240 QWERTY editor.
+- 40 keys, 12 characters; cursor insertion, SP, DEL, CLR, numeric row, hyphen, empty-name rejection, HOME cancellation.
+- EDIT in PROJECTS and GLO STORAGE PROJECTS RENAME use prefilled editor. Metadata-only A/B journal, saved project payloads unchanged; active project name synchronized to the storage writer. Old names remain compatible. Rename requires idle audio and transport, compatible storage, no recovery or OTA.
+- Initial format seed is named on first explicit SAVE; no anonymous auto-save. A full library requires explicit confirmation before replacement. Indirect first commits blocked; sequence saving requires naming the project first and then saving the sequence.
+- No DSP or storage serialization change; original source files audio_core.c, native_cxs_q15.c, native_fx.c, scripture_voice.h, scripture_word.h, scripture_sing_balance.h, scripture_phonemes.h, scripture_glottal.h, scripture_glottal_bands.h, native_project_codec.c byte-identical to V0.38.
+
+Native build: JieLi pi32v2, storage+updater+USB Audio 48k; repeat app byte-identical.
+Application 541256 / 581564 bytes, 40308 B free (39.36 KiB), +1552 B vs V0.38.
+Firmware 610086 bytes, FM-1_2717, reference boot header and OTA loader unchanged.
+App SHA-256 afcb449417001f334efb4ffee2b18c55c44e37077376be25b6b45c9912ffe5d8
+FWSC SHA-256 641d8865e1467350ad717d1e9b5fb1efacf4e7f38216ff53761fd3f32e5be952
+
+Targeted tests, normal and ASan/UBSan:
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+
+Existing memory/format suite, normal and ASan/UBSan:
+PASS V0.9 fixture decoded and re-encoded byte-identically
+PASS WORD ADSR and crossfades through actual global and preset project codec
+PASS eight phrase slots, compact extension, truncated rejection, 78030 sparse navigation cases, exact edited timing and SING settings preservation
+PASS new global PRESETS assignment 96 persisted
+PASS 2304 phrase deletion cases, confirmation, empty recall, isolated project persistence and empty bank
+PASS exact RUPTURE V2.1.5 codec-generated dual bank migration
+PASS confirmed EWW8 takeover, six interrupted erase retries, five interrupted program retries, readback failure, repeat preservation, foreign peer repair, FSMP and protected flash ranges
+PASS all 48216 legal step combinations
+PASS 256 full-field lossless roundtrips and eight factory templates
+PASS SCR1 eight independent preset roundtrip, capacity rejection, flash A/B, five interrupted writes, foreign ownership and protected ranges
+PASS V0.9 fixture decoded and re-encoded byte-identically
+PASS WORD ADSR and crossfades through actual global and preset project codec
+PASS eight phrase slots, compact extension, truncated rejection, 78030 sparse navigation cases, exact edited timing and SING settings preservation
+PASS new global PRESETS assignment 96 persisted
+PASS 2304 phrase deletion cases, confirmation, empty recall, isolated project persistence and empty bank
+PASS exact RUPTURE V2.1.5 codec-generated dual bank migration
+PASS confirmed EWW8 takeover, six interrupted erase retries, five interrupted program retries, readback failure, repeat preservation, foreign peer repair, FSMP and protected flash ranges
+PASS all 48216 legal step combinations
+PASS 256 full-field lossless roundtrips and eight factory templates
+PASS SCR1 eight independent preset roundtrip, capacity rejection, flash A/B, five interrupted writes, foreign ownership and protected ranges
+
+Targeted audio regressions (host):
+PASS 10 native SING/legacy note scenarios: phase, script, ADSR, pitch ramp, fallback, release, panic and compact preset roundtrip
+PASS six live phrase switch/delete SING scenarios in HUMAN, CXS FORMANT and hybrid, dry and eight FX; ADSR/birth unchanged, legato and release retained
+PASS 706 envelope / mode / join / gap / FX-bypass / settings cases
+Grouped WORD/SYLLABLE PCM SHA-256 unchanged: 58f1fb08ffe4afdb2701824ac252a74657d5d26993be57ff517e948b4ac8cbfe
+Dry CXS PCM SHA-256 unchanged: e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08
+Native UI host rendered new project name, existing rename and project library; inspected visually at integer 2x scaling.
+143 intro frames passed; original RGB logo and DOS frames preserved.
+Installer mock: exact embedded bytes, package SHA/ID, backup consent, mock reboot, tamper rejection and missing CORE2 rejection passed.
+OTA progress: duplicate, overlap, out-of-order, complete and bounds passed.
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+
+Limits: host keyboard operation and route helpers tested, native renderer and cross-build verified, but complete physical button-to-flash workflow not exercised. OTA simulation verifies CHECK/staging only, not physical write/boot. No complete historical regression run, hardware DMA or intelligibility measurement. Actual flash capacity and defects can still prevent saves. No storage format migration and no forced erase; backup recommended before installing. CORE2 remains disabled.

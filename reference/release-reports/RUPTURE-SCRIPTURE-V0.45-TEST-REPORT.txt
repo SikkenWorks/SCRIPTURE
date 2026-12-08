@@ -1,0 +1,80 @@
+RUPTURE SCRIPTURE V0.45 — INDEPENDENT EXCITATION RECOVERY
+Engineering candidate / CPU0 only / physical hardware unverified
+
+Change: in six ordinary connected profiles with WORD envelope enabled, cap
+initial periodic recovery at shift 4 until 7/8 of the sonorant target;
+cap residual periodic release for unvoiced phones at shift 4. Cap residual
+frication on entry to sonorants at shift 3. No new state or audio buffers.
+Tract crossfades, phoneme lengths, stop closure, SIB settings, WORD ADSR,
+project codec, FX bypass and V0.44 defaults/animation remain unchanged.
+Works for human, mixed and external CXS excitation. No change to grouped
+or manual mode policy or WHISPER/DEMON policy.
+
+Actual checks:
+PASS 8100 excitation transition cases, 18662400 rendered samples; worst 87.5% voice recovery 513 samples, 87.5% noise-tail reduction 241 samples, voice release 497 samples
+PASS SEE maps to S + EE
+PASS 10201 parameter/codec/envelope cases; 768 rendered mode/profile/phone/live edit cases; 672 scheduled contexts
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS independent syllable and sibilance settings survive actual global/preset flash codec and rename
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+PASS 10 native SING/legacy note scenarios: phase, script, ADSR, pitch ramp, fallback, release, panic and compact preset roundtrip
+PASS six live phrase switch/delete SING scenarios in HUMAN, CXS FORMANT and hybrid, dry and eight FX; ADSR/birth unchanged, legato and release retained
+PASS 706 envelope / mode / join / gap / FX-bypass / settings cases
+/tmp/tmp.iEYl49yBQI/dry.pcm: OK
+PASS exact embedded bytes, real package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection
+PASS V2.0.58 OTA byte coverage: duplicate, overlap, out-of-order, complete and bounds
+PASS 143 rendered frames; original logo and unmodified DOS frames preserved
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+PASS byte-identical native rebuild.
+PASS 256 reset/legacy/packed preset restore combinations; WORD settings preserved.
+PASS 3110 mouth frame renders and animation clock (same V0.44 test).
+PASS same-render grouped and dry PCM parity with V0.44, 528896 stereo frames per route.
+
+Probe S -> EE, MALE 3, 44100 Hz; control gain samples to 87.5% recovery,
+noise and direct gain to <=12.5% of previous value (not audible RMS).
+V0.44 PHRASE XF24 recovery 865 tail 1041; XF100 recovery 2977 tail 1041.
+V0.44 SING XF24 recovery 1041 tail 1041; XF100 recovery 4257 tail 1041.
+V0.45 all four combinations recovery 513 tail 241.
+
+A/B audio, six files, standard and long XF. Four phrases in order: SEE THE
+LIGHT, WE ARE NOT ALONE, HELLO WORLD, SING WITH ME (SING). MALE 3, MIDI
+note 50 plus legato note changes in last phrase. Both HUMAN and 100% CXS
+FORMANT routes. 44100 Hz stereo int16, equal gain, no normalization.
+A/B is interleaved old then new for each phrase separated by 0.5 s silence.
+Long-XF: all four transition times set to 100 ms. Standard defaults retained.
+Mean absolute adjacent active 10 ms RMS change in dB (old -> new):
+Human default: 1.551->1.556, 1.630->1.597, 1.886->1.947, 0.742->0.747.
+CXS default: 0.912->0.914, 0.684->0.676, 1.092->1.088, 0.482->0.484.
+Human long: 1.575->1.615, 1.719->1.657, 1.925->1.779, 0.736->0.737.
+CXS long: 0.896->0.911, 0.703->0.730, 1.136->1.140, 0.485->0.496.
+Human long HELLO WORLD active P90-P10 RMS spread 7.497->4.003 dB.
+Results mixed; no validated intelligibility or perceptual improvement.
+Metrics use left channel, 441-sample nonoverlap RMS windows, active >7%
+of per-render max RMS, dB floor 1 PCM unit. See renderer and probe in tests.
+
+Native app +96 bytes vs V0.44. No additional DSP state. No measured native
+CPU improvement; additional control-rate branches. All FX remain bypassed.
+Physical audio/DMA, panel, flash and browser/MIDI install unverified.
+Full historical suite not rerun. No claim of release readiness.
+
+Release manifest:
+{
+  "version": "0.45",
+  "name": "RUPTURE SCRIPTURE",
+  "baseline": "RUPTURE V2.1.5 STABLE",
+  "firmware_file": "RUPTURE-SCRIPTURE-V0.45-TEST.fwsc",
+  "firmware_bytes": 610086,
+  "firmware_sha256": "e1a2479704b37a874d195df149756dbb5892e29afb05581850cd05aa1fc91abb",
+  "app_bytes": 514992,
+  "app_sha256": "5e5c129b582b4114b9cf112730f0bf2fdf5cde9c4f732d1253bcaeb195a18da0",
+  "app_headroom_bytes": 66572,
+  "reference_firmware_sha256": "f210ba3ca431995ea7919600ca3dcc3fe74858156b22d4e09ae369932ec8fae8",
+  "boot_header_unchanged": true,
+  "ota_loader_unchanged": true,
+  "storage_writes": true,
+  "ota_writes": true,
+  "cpu1_offload": false,
+  "hardware_verified": false,
+  "release_ready": false,
+  "identity": "FM-1_2717"
+}

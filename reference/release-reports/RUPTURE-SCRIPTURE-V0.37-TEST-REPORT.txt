@@ -1,0 +1,90 @@
+RUPTURE SCRIPTURE V0.37 — DENTAL ARTICULATION FIX
+Engineering test candidate; physical FM1 validation required.
+
+Changes: TH (phoneme 33) remains unvoiced, DH (18) remains voiced except
+WHISPER. Both use the existing slow noise history as a diffuse dental
+frication color. Q8 nominal source targets (periodic, resonant noise, direct
+noise), before user articulation scaling: TH 0/16/65; DH 175/10/32; whisper
+DH same as TH. Old normal TH 0/105/42 and DH 145/90/42. The noise path is
+rebalanced toward direct radiation instead of differentiated excitation of
+three resonators. No new oscillator, filter, delay line, RAM state, audio
+buffer or storage field. Crossfade between existing color IDs over 128
+samples (~2.90 ms) when a dental color is involved, in all playback modes;
+connected dental gains settle at least as fast as shift 3 at 16-sample rate.
+Ordinary connected DH uses partial anticipatory motion toward the following
+vowel, then stronger late coarticulation; full vibrato/drift continuity.
+Durations, lexical mapping, intentional TH unvoiced interval, note and word
+ADSR, phone/word crossfade controls, mixer, FX bypass, storage unchanged.
+This is an acoustic approximation, not a physical tongue/teeth simulation.
+
+Native build: JieLi pi32v2, storage, updater, UAC48, CPU1 off.
+App 537944 / 581564 B; 43620 B free (42.60 KiB). +16 B vs V0.36.
+Voice host struct remains 448 B. Repeat build cmp passed.
+Package ID FM-1_2717; SHA256 4a7e67bf687863a6b3fd593ceb509844b04923e71d416b898d255b4dac19709f.
+App SHA256 4636c13423a8b88105bdfcc973644adae268945f7c20c458c103ff1571a70525.
+Boot header and OTA loader unchanged. No target CPU timing measurement.
+
+Isolated kernel measurement: 44.1 kHz, six ordinary profiles, three pitch
+increments (approximately 131, 262, 523 Hz), two fixed independent noise
+seeds, 4096 warmup + 8192 measured samples. Breath, vibrato, roughness and
+humanize disabled. Paired differences divided by sqrt(2) approximate
+uncorrelated noise; nonlinear clipping and pulse behavior can affect this
+estimate. Hann FFT absolute integrated noise power >=3 kHz; geometric
+average expressed as mean per-case dB change. Paired mean gives an
+approximate periodic component for voiced DH only. No level normalization.
+Mode           Phone    RMS noise dB   >=3 kHz dB    Total RMS dB
+MANUAL         TH         -8.83          -8.14          -8.24
+MANUAL         DH        -11.73         -11.46          +0.28
+PHRASE         TH         -3.95          -4.23          -3.57
+PHRASE         DH         -7.09          -7.75          +1.19
+High-band noise fell in 18/18 combinations for each phone and mode.
+DH paired-mean RMS +0.88 dB manual, +1.37 dB PHRASE. Isolated S comparison
+byte-identical for all eight profiles in both modes and three pitches.
+Measurements do not prove intelligibility. The isolated TH is quieter,
+especially in MANUAL. Articulation parameter remains adjustable.
+
+Native full audio renders: 4 x 132224 stereo frames, 44.1 kHz int16,
+identical settings and no independent normalization. A/B per phrase: old,
+0.5 s silence, new, 0.5 s silence. Last example SING, overlapping notes.
+20 ms RMS blocks, adjacent pairs with RMS >100 int16 units. Mean absolute
+adjacent dB change and active RMS P90-P10 dB range:
+Phrase                        Adjacent dB old -> new   Range dB old -> new
+GET THE MOTHERLODE            1.072 -> 1.073            5.068 -> 5.085
+THINK WITH ME                 1.792 -> 1.843           10.500 ->12.280
+THIS IS THE TRUTH             2.019 -> 2.053            9.356 ->10.488
+THOSE THREE THINGS (SING)     0.664 -> 0.755            5.708 -> 5.720
+The softer dental noise yields slightly larger level changes and some wider
+ranges. This is not a global continuity improvement. Listening validation
+needed to establish the KSH perceptual issue and sufficient TH audibility.
+
+Host verification performed:
+- 3456 source/mode/profile/pitch/ART cases, 2880 scheduled dental-vowel
+  pairs, 9728 dental boundary cases; ASan/UBSan.
+- 85176 phone transition cases, 18276 active color crossfades, reset;
+  80 color/mode cases and 576 connected trajectories; ASan/UBSan.
+  Existing V0.31 and V0.32 expectations updated for intentional dental
+  crossfades in additional modes. V0.32 originally failed on the old no-
+  crossfade expectation, then passed with the new expected behavior.
+- 480 exact base band records; 8712 bounded cubic gestures, 5808 live
+  sonorant pairs, 1600 gain anchor checks and 24576 cache parity samples;
+  ASan/UBSan.
+- 706 word envelope/mode/join/gap/FX-bypass/settings cases, optimized host;
+  10 native SING scenarios; six live phrase switch/delete SING scenarios.
+- 1083 lexicon entries, 2000 fuzz inputs, 10201 mixer pairs, short-note
+  grouped behavior and 896 CH/JH end tapers. Optimized host tests.
+- Native host non-dental grouped and dry CXS reference each 528896 stereo
+  frames byte-identical to V0.36. Group SHA256
+  58f1fb08ffe4afdb2701824ac252a74657d5d26993be57ff517e948b4ac8cbfe;
+  dry SHA256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08.
+  Grouped TH/DH audio intentionally changes, not a parity claim for all words.
+- Storage normal and sanitized: WORD ADSR/crossfade codec, V0.9 exact fixture,
+  eight phrases, navigation, deletion, RUPTURE dual bank migration, interrupted
+  erase and program retries, readback failure, protected flash, 48216 step
+  combinations and full-field roundtrips.
+- Installer exact embedded bytes, package ID/hash, backup consent, mock reboot,
+  tamper and missing-edition rejection; OTA progress coverage passed.
+- Native simulated OTA CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1
+  BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015.
+- All 143 rendered intro frames verified.
+- Full historical regression suite not rerun. Actual hardware install, DMA,
+  AUDIO STOP, browser MIDI, CPU performance and intelligibility unverified.

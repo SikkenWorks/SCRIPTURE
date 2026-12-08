@@ -1,0 +1,33 @@
+RUPTURE SCRIPTURE V0.43 — SIBILANCE CONTROL
+Engineering test candidate, December 7, 2026
+
+ROOT CAUSE AND DESIGN
+The actual text compiler maps SEE to S (30) + EE (2). The previous S articulation mixes resonant noise 115 and direct noise 190, with high-emphasis noise shape 1; SH has different shaping. This points to excessive frication as a plausible explanation for the user's description, not an incorrect dictionary entry. No new hardware recording supplied.
+Fourth FX page: SIBILANCE. K1 SIB LEVEL 0–100% (65), K2 SOFTNESS 0–100% (35), K3 SIB IN 0–100 ms (8), K4 SIB OUT 0–100 ms (16). SEL cycles four pages. Controls target S/Z/SH/ZH; leave other phones' targets and periodic excitation alone. Independent level, color and edge controls. Noise target slews at 16-sample control rate; softness uses existing slow-noise history and the current/previous noise crossfade. Scheduled fades limited to half phone length with cached reciprocal. Manual indefinite note uses normal note/word release, not scheduled SIB OUT. No extra oscillator/resonator/audio buffer or FX. 100/0/0/0 restores legacy behavior in tested sentences. Tags 0x6100–0x6464 in unused wah fields preserve existing flash ABI and project/preset codec. Older projects receive default values. No additional flash records.
+
+BUILD
+Native JieLi pi32v2 CPU0 storage/updater/UAC48; repeated app byte-identical.
+Application 524452 / 581564 bytes; 57112 free (55.77 KiB); +1224 bytes vs V0.42.
+App SHA256 e7afe2c137712d04bef1bea04b0c77a7d2a8270d83a6e3954b72368903335ebf
+FWSC SHA256 12d44e0043985883a3115782301b33790fb34a493edf4d80fa7fa00c4c809709
+610086 bytes, identity FM-1_2717; reference boot header and OTA loader unchanged.
+
+MEASUREMENTS
+Steady-state isolated native voice kernel, six ordinary profiles, three pitches, 8192 samples after 4096 warmup. Same input pitch, seed, personality, tone and zero breath setting. Hann-window FFT; energy above 3000 Hz compared in dB. S -7.73 dB (all 18 reduced), SH -5.76 dB, Z -7.49 dB, ZH -5.70 dB. These are total high-band energy changes, not subjective intelligibility scores. EE isolated PCM identical across all 18 combinations. Full render of SEE, SEE THE SEA, SHE SEES THE SUN, SING WITH ME (last in SING) with V0.43 legacy settings 100/0/0/0 matches V0.42 byte-for-byte; dry CXS hash unchanged e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08. A/B WAV alternates V0.42 and V0.43 default, by phrase; demo alternates default and 40/65/15/25. No independent normalization. 44.1 kHz stereo native host audio, not physical FM1.
+
+TESTS EXECUTED
+PASS SEE maps to S + EE.
+PASS 10201 parameter/codec/envelope cases; 768 rendered mode/profile/phone/live edit cases; 672 scheduled contexts (ASan/UBSan).
+PASS real project/preset flash codec with independent sibilance/syllable values; 100000 keyboard events; active/inactive rename, eight simulated interrupted renames and protected flash.
+PASS 10 native SING/legacy note scenarios.
+PASS six live phrase switch/delete SING scenarios in HUMAN, CXS FORMANT and hybrid, dry and legacy FX settings.
+PASS 706 envelope/mode/join/gap/FX-bypass/settings cases (V0.43-adapted V0.35 settings fixture, explicit new defaults).
+PASS dry CXS hash; legacy bypass matches previous four phrases, final cached reciprocal optimization PCM-identical to initial new render.
+PASS native SIBILANCE render visually checked at 720x720 nearest neighbor.
+PASS exact WebInstaller embedded bytes, package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection.
+PASS OTA progress byte coverage, 143 intro frames.
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+PASS native repeat build, app binary equality.
+
+LIMITATIONS
+No physical FM1, real Web MIDI, subjective listening panel or target CPU/DMA measurements. The complete historical suite was not rerun. Host tests prove targeted acoustic reduction, not human intelligibility. Actual fades include bounded control-rate gain smoothing; not overlapping audio voices. Extreme softness or zero level may obscure consonants. SIB OUT refers to scheduled phoneme boundaries, not manual note-off. TH/DH, CH/JH controls not changed. FX remain removed. Existing mouth artwork, intro and project navigation retained. Clean release excludes old root FWSC, intermediate compiler output and Python caches; previous report archived.

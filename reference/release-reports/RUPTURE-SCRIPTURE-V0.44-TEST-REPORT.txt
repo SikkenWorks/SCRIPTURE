@@ -1,0 +1,47 @@
+RUPTURE SCRIPTURE V0.44 — PORTAMENTO ANIMATION & FACTORY DEFAULTS
+Engineering test candidate / CPU0 only / not hardware verified
+
+Changes
+- GLIDE / PORTAMENTO uses the shared V0.42 mouth artwork (64x30, 8:1 nearest-neighbor crop/scale, 1-bit), 622 timeline entries, held-voice 30 fps wall-clock playback; BEND/intro unchanged. No new buffer or DSP work.
+- Cold boot without valid autoload, NEW, and legacy presets without Scripture data use SYLLABLE, HOLD, MALE 3 (profile 4), CXS+VOX, HUMAN 0, CXS FORMANT 100 (direct route 203). Valid packed Scripture memories override defaults. Factory phrase auditions keep authored settings.
+- Moved WORD settings initialization out of the preset reset and into NEW only. Preset/project settings loaded before restoring the script now remain intact. No storage layout change.
+- No changes to audio_core.c or scripture_voice.h; FX stay disabled.
+
+Actual checks
+PASS native JieLi build with storage, updater and USB audio 48k; repeat app.bin byte-identical.
+PASS 256 combinations of extracted native script reset/legacy/packed preset restore, actual compiler and memory pack/unpack, ASan/UBSan; retained WORD settings.
+PASS 3110 native screen/frame combinations over five pages, ASan/UBSan; 1860 frame changes over 83 s, idle, loop and clock wrap.
+PASS 3168 extracted native project navigation/save state combinations (normal and sanitizer).
+PASS SEE maps to S + EE; 10201 parameter/codec/envelope cases; 768 rendered mode/profile/phone/live edit cases; 672 scheduled contexts.
+PASS QWERTY/rename, 11000 navigation cases, 24 save routes, 100000 editor events; real A/B catalog, eight interrupted renames; global/preset syllable and sibilance codec.
+PASS 10 SING/legacy note scenarios; six live phrase switch/delete SING scenarios; 706 envelope/mode/join/gap/FX-bypass/settings cases.
+PASS dry CXS PCM SHA256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08.
+PASS exact WebInstaller embedded bytes, package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection; OTA progress coverage.
+PASS 143 rendered intro frames, original logo and unmodified DOS frames preserved.
+PASS native OTA CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015. Staging simulation only, not physical flashing.
+Combined regression command reached timeout after intro check; final OTA check run separately and passed. Full historical suite not rerun.
+
+Release manifest
+{
+  "version": "0.44",
+  "name": "RUPTURE SCRIPTURE",
+  "baseline": "RUPTURE V2.1.5 STABLE",
+  "firmware_file": "RUPTURE-SCRIPTURE-V0.44-TEST.fwsc",
+  "firmware_bytes": 610086,
+  "firmware_sha256": "9d94d5ed2d71d811d0497f7a48fa742baa6601e177b0d2c9c211f6a67023fa99",
+  "app_bytes": 514896,
+  "app_sha256": "cb558b5193d954cc7deafe809b6b39a9f6b4336a5b7136a260f3957a2705a986",
+  "app_headroom_bytes": 66668,
+  "reference_firmware_sha256": "f210ba3ca431995ea7919600ca3dcc3fe74858156b22d4e09ae369932ec8fae8",
+  "boot_header_unchanged": true,
+  "ota_loader_unchanged": true,
+  "storage_writes": true,
+  "ota_writes": true,
+  "cpu1_offload": false,
+  "hardware_verified": false,
+  "release_ready": false,
+  "identity": "FM-1_2717"
+}
+Application saving versus V0.43: 9556 bytes. Headroom: 66668 bytes (65.11 KiB).
+
+Limitations: hardware install, actual DMA deadlines, real display cadence and listening remain unverified. Fresh defaults are not forced onto saved presets. Presets lacking Scripture records adopt the new defaults. CORE2 remains disabled. Source retains historical assets/tests.

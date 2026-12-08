@@ -1,0 +1,73 @@
+RUPTURE SCRIPTURE V0.48 — ADVANCED COARTICULATION
+Engineering candidate / CPU0 only / physical hardware unverified
+
+Changes relative to exact V0.47 native source:
+1. Late partial cubic anticipation toward a vowel from L/M/N/NG/R/W/Y
+   now accelerates proportionally to HUMANIZE. At 100 it fits the available
+   window in the tested conditions; existing partial target and coefficients,
+   phoneme schedule, closure, frication, pitch and envelope are not changed.
+   No effect at 0. No new state; one bounded calculation at the transition.
+2. In ordinary connected non-singing speech with nonzero HUMANIZE, nominal
+   calibrated gain approaches the existing target using at most shift 3 at
+   the 16-sample control rate. No gain target or headroom changes. WORD/SIB
+   envelopes, SING calibration, character/grouped modes remain independent.
+   Initial attempt at shift 5 did not measurably improve the probe; final
+   shift 3 does. This gate is binary, not a continuous depth control.
+
+Focused comparison: 1,944 gestural scenarios (six profiles, PHRASE/SING,
+three HUMANIZE settings, nine consonants, three vowels, two rates; HUMAN
+and CXS source assignments across consonants), plus 96 gain scenarios.
+Baseline 13,895,224 samples; candidate 13,893,368 samples, ASan/UBSan clean.
+504 eligible sonorant-to-vowel cases per depth, 100 ms XF. Mean normalized
+cubic gesture PHASE at phone boundary (not physical jaw travel or auditory
+intelligibility):
+HUMANIZE 0:   66.856% -> 66.856% (identical)
+HUMANIZE 20:  66.856% -> 73.595%
+HUMANIZE 100: 66.856% -> 100.000% (504/504 complete; baseline 0/504)
+All tested scheduled phone durations, anticipation windows and partial
+coefficient targets match. K/S gesture measurements unchanged at all depths.
+Gain probe EE->S: 12 ordinary PHRASE cases per depth, six profiles and
+HUMAN/external CXS, 100 ms XF. Samples to within one eighth of each case's
+initial nominal gain error (44.1 kHz):
+HUMANIZE 0:   291.67 -> 291.67
+HUMANIZE 20:  299.67 -> 233.00 (22.2% lower, 6.80 -> 5.28 ms)
+HUMANIZE 100: 329.00 -> 241.00 (26.7% lower, 7.46 -> 5.46 ms)
+Targets identical; no case slowed. Tested SING and character gain probes
+unchanged. No claim of whole-phrase loudness improvement.
+
+Additional completed checks:
+PASS V0.47 flow regression: 36 full-LINK joins; 348 legacy/pause restarts;
+1728 voiced-fricative transitions, 521 samples worst recovery, zero
+unrecovered, 28,753,728 samples ASan/UBSan.
+PASS exact V0.47 vs V0.48 PCM parity, 528,896 stereo frames per route:
+zero-HUMANIZE HUMAN and CXS FORMANT, grouped WORD/SYLLABLE, dry CXS.
+PASS 256 reset/legacy/packed preset combinations and WORD settings.
+PASS QWERTY navigation/edit/save, independent syllable/sibilance storage,
+real A/B catalog, typed names, eight interrupted renames and protected flash.
+PASS 3,110 native mouth-animation frames; 143 intro frames.
+PASS WebInstaller embedded package, hash/identity, consent, simulated
+reconnect and tamper/missing-edition rejection; OTA coverage checks.
+PASS native OTA: RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1
+TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015.
+PASS JieLi native build, 19 upstream HAL/boot hashes, target ABI/entry and
+byte-identical repeat build. Protected boot header and OTA loader identical
+to the trusted RUPTURE V2.1.5 reference. FM-1_2717 identity unchanged.
+
+Memory: 515648 -> 515904 application bytes (+256). Slot 581564 bytes;
+65660 B remaining (64.12 KiB). .pool 307884 B, .bss 92956 B, .data 864 B
+unchanged. No new audio buffer, oscillator, resonator, state or CPU1 use.
+No native cycle count measured; no demonstrated CPU or flash savings.
+
+A/B raw native 44.1 kHz stereo WAVs, without normalization or post FX:
+MELLOW YELLOW; MY NAME IS LUNA; ONE MORE WORD; WE ARE NOT ALONE.
+First three PHRASE, last SING/HOLD with note changes. Old then new for each,
+0.5 s silence. Same MALE 3, note, HUMANIZE 20 and XF 100 ms. Changed stereo
+frames: HUMAN 174732/528896; CXS FORMANT 163109/528896. These files are
+rendered by the native source on host, not FM1 hardware recordings.
+
+Limitations: no physical FM1 timing/DMA, audio, flash, USB or browser/MIDI
+installation verification, no blind listening test or proof of human
+intelligibility. Full historical suite not rerun. No new FX. Defaults,
+animations and project storage preserved. A/B baseline fixture and
+historical report retained; previous root FW, generated objects and caches
+removed. Make a backup and have proven recovery before installing.

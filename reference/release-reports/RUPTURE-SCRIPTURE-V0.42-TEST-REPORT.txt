@@ -1,0 +1,32 @@
+RUPTURE SCRIPTURE V0.42 — ASCII MOUTH ANIMATION
+Engineering test candidate, December 7, 2026
+
+SOURCE AND CONVERSION
+Source: ascii-mouth-frames (3).zip, preserved as assets/scripture-mouth-source.zip.
+SHA256: 8d51c43cb89f64a3b3266e87a60df874cd3bf76d4298ef7618af7d1f3601d0c6
+622 PNGs, 1920x300, 30 fps, 20.7333 seconds. Source metadata inspected.
+A fixed crop (704,30,1216,270) contains the mouth; preserve aspect ratio by scaling 512x240 to 64x30 with PIL NEAREST (8:1). Monochrome conversion uses max RGB >32; no dithering. 257 unique packed 240-byte frames and 622 uint16 indices: 62924 bytes. All source timeline positions retained. Artwork centered at x=88, y=50 in existing panel. Source archive retained for exact regeneration. Old sprite source headers and historical assets retained for provenance but old PLAY/SHAPE/ENV/LFO sprite banks no longer referenced by active rendering.
+The shared wall-clock animation plays while real synth voice is held, loops, and resets to source frame 0 on idle or when leaving the animation pages. Identical adjacent frames do not request extra paints. Existing audio-first LCD scheduling remains unchanged, so physical presentation can skip frames. No phoneme-to-viseme synchronization; this is the supplied animation sequence, not automatic lip sync. GLIDE/BEND, intro and screensaver intentionally unchanged.
+
+BUILD
+JieLi pi32v2 native CPU0, persistent storage + updater + UAC48. Two builds byte-identical.
+Application: 523228 / 581564 bytes; 58336 bytes free (56.97 KiB).
+V0.41 application 542660 bytes, headroom 38904 bytes. Reduction: 19432 bytes (18.98 KiB).
+App SHA256: 60a65f7e78b9906689bde201f4942928a9f0095f95b22498bbbe461ae9b17cf5
+FWSC SHA256: b6246915f23159d98ccc20d916e2b9962be105de43d19105aca742ead57caf83
+FWSC 610086 bytes; FM-1_2717; original boot header and OTA loader byte-identical.
+Only UI/control animation, version and generated asset headers changed in native source. No changes to DSP algorithms or storage codec. No new audio buffers; shared ROM art, 8-byte clock state, existing 1-bit canvas.
+
+TESTS EXECUTED
+PASS 2488 native rendered frames, 1860 changed frames in 83 seconds, clock wrap, idle and looping
+PASS 3168 project navigation/save state combinations; held SAVE, cancellation, commit, rename, overwrite, sequence exceptions and guards
+PASS 3168 project navigation/save state combinations; held SAVE, cancellation, commit, rename, overwrite, sequence exceptions and guards
+/tmp/tmp.wazvs8KCOf/dry.pcm: OK
+PASS exact embedded bytes, real package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection
+PASS V2.0.58 OTA byte coverage: duplicate, overlap, out-of-order, complete and bounds
+PASS 143 rendered frames; original logo and unmodified DOS frames preserved
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+Native renderer test ran under ASan/UBSan, checks exact packed pixel equality on all 4 x 622 frame/page combinations, bounds, 83000 millisecond ticks, rollover, stop and loop. Four native screens visually inspected. GIF preview retains 20.730 seconds with GIF centisecond quantization (duplicates merged by GIF encoder). Dry CXS hash e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08 unchanged. Audio_core.c and scripture_voice.h compared byte-identical to V0.41. OTA CHECK host simulation only, not physical flashing. WebInstaller mock verifies exact embedded package and integrity, not real Web MIDI hardware.
+
+LIMITATIONS
+No physical FM1 test; actual LCD cadence, DMA stability, storage and install not validated. Complete historical regression suite not rerun. Animation crop and monochrome threshold selected to fit existing panel without stretching or changing control layout. Source color is not retained on the monochrome renderer. FX remain removed. Clean project excludes intermediate compiler output, obsolete root firmware and Python caches; previous release report archived.

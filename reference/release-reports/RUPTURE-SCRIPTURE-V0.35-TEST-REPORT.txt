@@ -1,0 +1,62 @@
+RUPTURE SCRIPTURE V0.35 — WORD ADSR / CONNECTED ARTICULATION
+Engineering test candidate, hardware verification required.
+
+Changes: native RUPTURE audio FX processing bypassed, including legacy/ordered
+post-FX routes and drive; old FX assignments disabled. FX short press opens
+WORD ADSR; SEL/EDIT selects CROSSFADES; long FX retains BEND. Legacy source
+and storage structures retained. Tutorial now contains 36 lessons.
+Independent vocal envelope: attack/decay/release 0–250 ms, sustain 0–100%.
+Manual follows gate; PHONE/SYLLABLE follow selected units; other modes use
+word boundaries. Default 8/35/95/24 ms,% as applicable. Outer note envelope
+can still limit audible release. Dry CXS not attenuated by word ADSR.
+Crossfade tab: PHONE XF 24 ms, WORD XF 40 ms, LINK 100%, SING LEG GAP 25 ms
+(defaults); each range 0–100. These are control/excitation/formant/gain
+transitions, not a simultaneous second PCM voice. Link prevents an additional
+word-envelope dip at ordinary connected word boundaries; silence and stop
+closures remain. Gap delays note release briefly, preserves script and note
+birth on short key-up gaps; panic clears it. No new oscillator/resonator.
+Tagged former FX fields store settings in existing project/preset codec.
+Older projects without the tag use defaults; newly saved settings are not
+sound-compatible with earlier effect-bearing firmware. Back up projects.
+
+Native build: JieLi pi32v2, storage, updater, UAC48, CPU1 off.
+App 536516 / 581564 bytes; 45048 bytes free (43.99 KiB).
+V0.34 app 574124 bytes; reduction 37608 bytes (36.73 KiB).
+Repeat build cmp passed. Boot header and OTA loader unchanged; package ID
+FM-1_2717; package SHA256 7b20a1d7d8230cd6511701ab1ab8ef7917542c79da29101b602852003f94f621.
+App SHA256 9e896e2b8390b35baa46ae83f7c2d094faf2599df4cec8fce336fa8d9c1f2001.
+
+Host tests performed:
+- 706 new envelope/mode/join/gap/FX-bypass/settings cases, optimized and
+  ASan/UBSan builds. Includes 192 mode/profile/config combinations, 256
+  envelope cases, join and note-gap assertions, 4 hostile FX PCM comparisons,
+  251 settings codec cases. Old effect presets produce same PCM as bypass.
+- 10 SING/legacy note scenarios; 6 live phrase-switch/delete scenarios;
+  previous eight-FX inputs are now intentionally bypassed.
+- 1083 lexicon entries, 2000 fuzz inputs, word/syllable groups, rendered text,
+  10201 mixer pairs, 896 CH/JH end tapers and grouped short notes.
+- 43008 stereo dry CXS frames compared byte-identically vs V0.34. Previous
+  full FX-inclusive golden hash deliberately not expected to match.
+- Storage normal and sanitized: actual project/preset word-setting codec,
+  V0.9 exact fixture, 8 phrases, 78030 navigation cases, 2304 deletion cases,
+  RUPTURE V2.1.5 codec-generated dual bank migration, interrupted erase and
+  program retries, readback failure, protected flash, 48216 step combinations,
+  256 lossless roundtrips and eight factory templates.
+- Native UI exported and visually inspected at 240x240; 143 intro frames.
+- Installer embedded exact bytes, identity/hash, backup consent, mock reboot,
+  tamper rejection, missing edition; OTA progress coverage passed.
+- Native simulated OTA CHECK: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1
+  BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015.
+
+A/B PCM render, 44.1 kHz stereo, equal length, no normalization, one second
+silence between versions. Mean absolute adjacent active 20 ms RMS changes
+(only pairs whose RMS exceeds 100 int16 units), old -> new dB:
+GET THE MOTHERLODE 1.454 -> 1.218; WE ARE NOT ALONE 1.435 -> 1.366;
+HELLO WORLD 1.413 -> 1.479; SING WITH ME 0.348 -> 0.464.
+Mixed result; SING continuity is NOT demonstrably improved by this metric.
+These measurements do not measure intelligibility. No new physical recording
+or independent listener test; real FM1 DMA, audio stop recovery, real browser
+MIDI install, and CPU load are unverified. Historical full acoustic regression
+suite not re-run; historical FX/grouped PCM expectations intentionally change.
+No guarantee of eliminating audio stop. Reproduce targeted tests using
+sh tools/run_scripture_v035_tests.sh. CORE2 remains disabled.

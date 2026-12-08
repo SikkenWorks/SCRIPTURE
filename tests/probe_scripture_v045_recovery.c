@@ -1,0 +1,4 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#include <stdio.h>
+#include "scripture_voice.h"
+int main(void){for(unsigned sing=0;sing<2;sing++)for(unsigned ms=24;ms<=100;ms+=76){ScriptureVoice v;scripture_reset(&v);v.script_mode=SCRIPTURE_PHRASE;v.singing=sing;ScriptureWordSettings w=scripture_word_default;w.phone_xfade=ms;scripture_word_configure(&v.word,w);v.word_phone_shift=scripture_xfade_shift(ms);scripture_prepare(&v,30,4,20,65);for(unsigned i=0;i<512;i++)scripture_tick(&v,0x01600000u);int32_t old_noise=v.noise_q8,old_direct=v.direct_q8;scripture_select(&v,2,4);unsigned onset=0,tail=0;for(unsigned i=0;i<16384;i++){scripture_tick(&v,0x01600000u);if(!onset&&v.voiced_q8>=v.target_voiced_q8-v.target_voiced_q8/8)onset=i+1;if(!tail&&v.noise_q8<=old_noise/8+1&&v.direct_q8<=old_direct/8+1)tail=i+1;if(onset&&tail)break;}printf("%s XF=%u recovery=%u tail=%u\n",sing?"SING":"PHRASE",ms,onset,tail);}return 0;}

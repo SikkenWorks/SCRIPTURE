@@ -1,0 +1,198 @@
+/* SPDX-License-Identifier: GPL-3.0-only
+ * Included in bringup.c. Flash operations use a zero-DMA handoff before masking interrupts.
+ */
+#include "wave_store.h"
+#include "native_flash_probe.h"
+#include "native_project_codec.h"
+#ifndef ETCH_NATIVE_STORAGE
+#define ETCH_NATIVE_STORAGE 0
+#endif
+#if ETCH_STORE_OWNED_ENABLED
+#define FL_RANGE_OK(off,n) ((ETCH_NATIVE_STORAGE&&(FL_IN(off,n,ETCH_STORE_BASE,ETCH_STORE_END)||(ETCH_STORE_SPARE_ENABLED&&FL_IN(off,n,ETCH_STORE_SPARE_BASE,ETCH_STORE_SPARE_END))||FL_IN(off,n,ETCH_STORE_OWNED_BASE,ETCH_STORE_OWNED_END)))||(ETCH_NATIVE_OTA&&FL_IN(off,n,0xE0000u,0xE5000u)))
+#elif ETCH_P04_EXPANDED
+#define FL_RANGE_OK(off,n) ((ETCH_NATIVE_STORAGE&&FL_IN(off,n,ETCH_STORE_EXT_BASE,ETCH_STORE_EXT_END))||(ETCH_NATIVE_OTA&&FL_IN(off,n,0xE0000u,0xE5000u)))
+#else
+#define FL_RANGE_OK(off,n) ((ETCH_NATIVE_STORAGE&&(FL_IN(off,n,ETCH_STORE_BASE,ETCH_STORE_END)||(ETCH_STORE_SPARE_ENABLED&&FL_IN(off,n,ETCH_STORE_SPARE_BASE,ETCH_STORE_SPARE_END))))||(ETCH_NATIVE_OTA&&FL_IN(off,n,0xE0000u,0xE5000u)))
+#endif
+/* Full legacy-data erasure is available ONLY through a separately checked WIPE
+ * callback. Page programming keeps the original narrow FL_RANGE_OK policy. */
+#define FL_ERASE_RANGE_OK(off,n) (FL_RANGE_OK(off,n) || (ETCH_NATIVE_STORAGE && FL_IN(off,n,ETCH_STORE_BASE,0xE0000u)))
+#include "hal/fm1_flash.h"
+static struct etch_wave_library native_library;
+/* Cached before audio starts. Zero means the read was unavailable, NOT an
+ * unsupported ID; in that case preserve V1.85.1's previously working writes.
+ * A readable but unknown chip is never sent erase/program commands. */
+static uint32_t native_flash_jedec_cached;
+static uint8_t native_flash_jedec_recognized;
+static int native_flash_write_allowed(void){
+ return native_flash_jedec_recognized;
+}
+static uint8_t native_slot,native_save_confirm;
+static int native_store_status=ETCH_STORE_EMPTY;
+/* Last exact PJT10 byte requirement. Updated only by explicit SAVE. */
+static uint32_t native_save_required;
+static uint8_t native_capacity_checked;
+static int native_store_read(uint32_t off,void *dst,uint32_t n){
+ if(native_storage_audio_prepare())return -1;
+ if(!FL_IN(off,n,ETCH_STORE_BASE,ETCH_STORE_END) && !FL_IN(off,n,ETCH_STORE_EXT_BASE,ETCH_STORE_EXT_END) && !(ETCH_STORE_SPARE_ENABLED&&FL_IN(off,n,ETCH_STORE_SPARE_BASE,ETCH_STORE_SPARE_END)) && !(ETCH_STORE_OWNED_ENABLED&&FL_IN(off,n,ETCH_STORE_OWNED_BASE,ETCH_STORE_OWNED_END)))return -1;
+ uint8_t *p=dst;
+ while(n){uint32_t k=n>256?256:n;fm1_irq_off();int rc=FL_FAR(fl_read_ram)(off,p,k);fm1_irq_enable_all();if(rc)return rc;off+=k;p+=k;n-=k;fm1_wdt_feed();}
+ return 0;
+}
+static int native_store_erase(uint32_t off){
+ if(native_storage_audio_prepare())return -1;
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)||!native_flash_write_allowed()||!FL_IN(off,4096u,ETCH_STORE_OWNED_BASE,ETCH_STORE_OWNED_END))return -1;
+ uint32_t took;fm1_irq_off();int rc=FL_FAR(fl_erase4k_ram)(off,&took);fm1_irq_enable_all();fm1_wdt_feed();return rc;
+}
+static int native_store_program(uint32_t off,const void *src,uint32_t n){
+ if(native_storage_audio_prepare())return -1;
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)||!native_flash_write_allowed()||!FL_IN(off,n,ETCH_STORE_OWNED_BASE,ETCH_STORE_OWNED_END))return -1;
+ uint32_t took;fm1_irq_off();int rc=FL_FAR(fl_prog_ram)(off,(const uint8_t*)src,n,&took);fm1_irq_enable_all();fm1_wdt_feed();return rc;
+}
+static int native_store_wipe_read(uint32_t off,void *dst,uint32_t n){
+ if(native_storage_audio_prepare())return -1;
+ if(!FL_IN(off,n,ETCH_STORE_BASE,0xE0000u))return -1;
+ uint8_t *p=(uint8_t*)dst;
+ while(n){uint32_t k=n>256u?256u:n;fm1_irq_off();
+  int rc=FL_FAR(fl_read_ram)(off,p,k);fm1_irq_enable_all();
+  if(rc)return rc;off+=k;p+=k;n-=k;fm1_wdt_feed();}
+ return 0;
+}
+static int native_store_wipe_erase(uint32_t off){
+ if(native_storage_audio_prepare())return -1;
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)||!native_flash_write_allowed()||
+    (off&4095u)||!FL_IN(off,4096u,ETCH_STORE_BASE,0xE0000u))return -1;
+ uint32_t took;fm1_irq_off();int rc=FL_FAR(fl_erase4k_ram)(off,&took);
+ fm1_irq_enable_all();fm1_wdt_feed();return rc;
+}
+static const struct etch_store_io native_wipe_io={native_store_wipe_read,native_store_wipe_erase,0};
+static const struct etch_store_io native_store_io={native_store_read,native_store_erase,native_store_program};
+/* Only explicit confirmed formatting receives the wider user-area erase
+ * capability. Programming remains restricted to Scripture's own banks. */
+static const struct etch_store_io native_format_io={native_store_wipe_read,native_store_wipe_erase,native_store_program};
+static void native_library_boot(void){
+ /* The SPI NOR JEDEC read is a short, read-only, main-thread operation.
+  * Cache once while sound/PC6 is muted, never in an IRQ or while playing. */
+ fm1_irq_off();
+ native_flash_jedec_cached=FL_FAR(fl_jedec_ram)();
+ fm1_irq_enable_all();
+ native_flash_jedec_recognized=(uint8_t)FL_JEDEC_OK(native_flash_jedec_cached);
+ if(!ETCH_NATIVE_STORAGE)return;
+ native_store_status=etch_store_load_project(&native_store_io,&native_library,&native_pattern,&native_project_cfg);
+ if(native_store_status==ETCH_STORE_OK){for(uint32_t w=0;w<3;w++)for(uint32_t i=0;i<128;i++)native_editor.points[w][i]=native_library.active[w][i];native_editor.dirty=1;}
+}
+static void native_library_load(void){
+ uint32_t bit=1u<<(native_slot&31);
+ if(!(native_library.valid[native_slot>>5]&bit))return;
+ etch_editor_checkpoint(&native_editor);
+ for(uint32_t i=0;i<128;i++)native_editor.points[native_editor.wave][i]=native_library.slot[native_slot][i];
+ native_editor.has_undo=1;native_editor.dirty=1;++native_editor.revision;native_library.selection[native_editor.wave]=native_slot;
+ native_editor.fx[native_editor.wave]=native_project_cfg.slot_fx[native_slot];
+ native_project_cfg.wave_fx[native_editor.wave]=native_project_cfg.slot_fx[native_slot];
+}
+static void native_project_capture(void){
+#ifdef RUPTURE_BUILD
+ /* V2.0.17: every SAVE, including preset SAVE and autosave, must persist
+  * the PJT35 FX chain and its independent distortion parameters. The old
+  * PJT34 assignment silently omitted the whole chain on reboot. Capture
+  * the current SUB blend/bypass settings here too: preset SAVE previously
+  * skipped these even when the separate PROJECT SAVE path included them.
+  * No flash writes occur until the usual verified A/B journal commit. */
+ ru_fx_store_to_project();
+ native_project_cfg.source_version=36u;
+#else
+ native_project_cfg.source_version=30;
+#endif
+ native_project_cfg.mono_mode=native_mono_mode;
+ native_project_cfg.seq_length=native_seq_length;native_project_cfg.seq_rate=native_seq_rate;
+ native_project_cfg.seq_gate=native_seq_gate;native_project_cfg.seq_swing=native_seq_swing;
+ native_project_cfg.tempo=native_tempo;native_project_cfg.clock_follow=native_clock_follow;
+ native_project_cfg.harmony=native_harmony;native_project_cfg.global_fx=native_fx_settings;
+ for(uint32_t i=0;i<3;i++)native_project_cfg.wave_fx[i]=native_editor.fx[i];
+}
+static void native_library_commit(uint8_t muted){
+#ifdef RUPTURE_BUILD
+ /* Fail closed for any indirect first-save path: sequence/preset commits
+  * must not recreate or overwrite an unnamed project. The explicit name
+  * editor stages the title before entering the project transaction. */
+ if(!ru_use_staged_name&&(ru_project_new||!(native_project_present&(1u<<etch_store_project_selected())))){native_store_status=ETCH_STORE_VERIFY;return;}
+#endif
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)){native_store_status=ETCH_STORE_IO;return;}
+ uint8_t tripped=native_tripped;native_pause();
+ for(uint32_t w=0;w<3;w++)for(uint32_t i=0;i<128;i++)native_library.active[w][i]=native_editor.points[w][i];
+ native_project_capture();
+ if(native_library.reserved>=1&&native_library.reserved<=ETCH_PATCH_SLOTS && native_library.patches[native_patch_slot].valid){
+  if(!native_cache_pattern(native_patch_slot)){
+   native_store_status=ETCH_STORE_FULL;
+   if(!muted&&!tripped){fm1_irq_off();native_start();fm1_irq_enable_all();}
+   return;
+  }
+ }
+ /* Exact preflight before any flash erase. Keep prior committed snapshot if full. */
+ uint32_t required=0;
+ int measured=etch_project_measure(&native_library,&native_pattern,&native_project_cfg,&required);
+ native_save_required=measured?0:required;native_capacity_checked=(uint8_t)!measured;
+ if(!measured&&required>ETCH_PROJECT_MAX_BYTES)native_store_status=ETCH_STORE_FULL;
+ else if(measured==-2)native_store_status=ETCH_STORE_FULL;
+ else if(measured)native_store_status=ETCH_STORE_VERIFY;
+ else native_store_status=etch_store_save_project(&native_store_io,&native_library,&native_pattern,&native_project_cfg);
+ if(native_store_status==ETCH_STORE_OK)native_fx_warning=0;
+ /* On failure, leave editable RAM untouched so the user can reduce size or retry.
+  * The previous committed flash bank remains intact. */
+ if(!muted&&!tripped){fm1_irq_off();native_start();native_audio.keys=fm1_in.notes&0x7ffffffu;fm1_irq_enable_all();}
+}
+static void native_library_save(uint8_t muted){
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)){native_store_status=ETCH_STORE_IO;return;}
+ uint32_t bit=1u<<(native_slot&31);
+ if((native_library.valid[native_slot>>5]&bit)&&!native_save_confirm){native_save_confirm=1;return;}
+ native_save_confirm=0;
+ /* The waveform name and the master-library marker must be part of the
+  * SAME verified project commit as its samples. Do not mark ordinary project
+  * SAVE operations as global-wave updates. */
+ for(uint32_t i=0;i<128;i++)native_library.slot[native_slot][i]=native_editor.points[native_editor.wave][i];
+ for(uint32_t i=0;i<12;i++)native_library.wave_names[native_slot][i]=native_save_name[i];
+ native_library.valid[native_slot>>5]|=bit;native_library.selection[native_editor.wave]=native_slot;
+ native_project_cfg.slot_fx[native_slot]=native_editor.fx[native_editor.wave];
+ etch_store_global_wave_save();
+ native_library_commit(muted);
+ if(native_store_status!=ETCH_STORE_OK)etch_store_global_wave_cancel();
+}
+
+static void native_library_initialize(uint8_t muted){
+ #ifdef RUPTURE_BUILD
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)||
+    (native_store_status!=ETCH_STORE_FOREIGN&&native_store_status!=ETCH_STORE_EMPTY))return;
+#else
+ if(!ETCH_NATIVE_STORAGE||!etch_recovery_may_write_store(native_recovery_reason)||native_store_status!=ETCH_STORE_FOREIGN)return;
+#endif
+ if(!native_flash_write_allowed()){native_store_status=ETCH_STORE_IO;return;}
+ uint8_t tripped=native_tripped;native_pause();
+ /* Reclaiming old storage must not leave all usable factory wave slots
+  * blank. Make a new ETCH project from the known-good factory bank. */
+ etch_factory_seed(&native_library);
+ for(uint32_t w=0;w<3;w++)for(uint32_t i=0;i<128;i++)native_library.active[w][i]=native_editor.points[w][i];
+ /* CLEAR must not carry corrupted/foreign serialized slot and patch FX forward. */
+ {uint8_t *b=(uint8_t*)&native_project_cfg;for(uint32_t i=0;i<sizeof(native_project_cfg);i++)b[i]=0;}
+ for(uint32_t i=0;i<ETCH_PATCH_SLOTS;i++){native_riff_seeds[i]=0;native_riff2.riff_variants[i]=0;native_riff2.riff_mutations[i]=0;native_riff2.riff_densities[i]=50;}
+ native_project_capture();
+ native_store_status=etch_store_initialize_project(&native_format_io,&native_library,&native_pattern,&native_project_cfg,ETCH_STORE_ERASE_CONFIRM);
+ /* Reopen the committed bank using the ordinary boot reader. A repaired
+  * journal must restore the preserved project, never the temporary seed. */
+ if(native_store_status==ETCH_STORE_OK){
+  native_store_status=etch_store_load_project(&native_store_io,&native_library,&native_pattern,&native_project_cfg);
+  if(native_store_status==ETCH_STORE_OK){
+   for(uint32_t w=0;w<3;w++)for(uint32_t i=0;i<128;i++)native_editor.points[w][i]=native_library.active[w][i];
+   native_project_restore();
+   if(native_library.reserved>=1u&&native_library.reserved<=ETCH_PATCH_SLOTS){native_patch_slot=native_library.reserved-1u;native_patch_load(0);}
+   native_editor.dirty=1;native_compile_edit();
+#ifdef RUPTURE_BUILD
+   ru_project_slot=etch_store_project_selected()+1u;
+   native_project_browser_refresh();ru_project_new=0u;
+   if(ru_project_slot==1u){const char *seed=native_project_names[0],*label="PROJECT 1";uint8_t match=1u;for(uint8_t i=0;i<9;i++)if(seed[i]!=label[i])match=0u;for(uint8_t i=9;i<12;i++)if(seed[i]&&seed[i]!=' ')match=0u;if(match)ru_project_new=2u;}
+   ru_autosave_armed=0u;
+#endif
+  }
+ }
+ native_save_confirm=0;
+ if(!muted&&!tripped){fm1_irq_off();native_start();native_audio.keys=fm1_in.notes&0x7ffffffu;fm1_irq_enable_all();}
+}

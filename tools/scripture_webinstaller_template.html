@@ -1,0 +1,714 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RUPTURE SCRIPTURE | WebInstaller</title><style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:14px monospace}main{max-width:800px;margin:5vh auto;padding:18px}h1{font-size:42px;letter-spacing:6px;margin:0}p{line-height:1.6}.panel{border:1px solid white;padding:22px;margin-top:22px}a{color:white}button,select{font:inherit;border:1px solid white;padding:12px;background:#000;color:#fff;cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled){background:white;color:black}.grid{display:flex;gap:9px;flex-wrap:wrap}progress{width:100%;height:20px;accent-color:white}#log{height:190px;overflow:auto;white-space:pre-wrap;word-break:break-word;border-top:1px dashed white;padding-top:10px;color:#fff}#status{min-height:24px;font-weight:bold}small{color:#fff}code{overflow-wrap:anywhere}
+.install-result{margin:16px 0;padding:15px;border:1px solid white;border-left:5px solid white;background:#101010;line-height:1.6}.install-result strong{letter-spacing:1px}.install-result.pending{border-style:dashed}.install-result.pending #result-title{color:#ddd}#progress-percent{float:right}#verify-retry{margin-top:10px}
+.firmware-edition{display:block;margin:17px 0 9px;font-weight:bold}#firmware-choice{width:100%;margin:0 0 14px}.experiment-warning{border:2px solid #ff8a65;color:#ffd8c8;padding:14px;background:#24100c;line-height:1.5}.experimental-ack{display:block;padding:10px;border:1px solid #ff8a65;color:#ffd8c8}
+</style></head><body><main><h1>RUPTURE<br>SCRIPTURE</h1><p>SPEAK. SING. DISTORT.</p><p>SIKKENWORKS · BORN OUT OF PASSION.</p><div class="panel"><h2>FIRMWARE / __SCRIPTURE_VERSION__</h2><label class="firmware-edition" for="firmware-choice">CHOOSE FIRMWARE EDITION</label><select id="firmware-choice" aria-label="Firmware edition"><option value="stable" selected>__SCRIPTURE_VERSION__ · SINGLE CORE TEST BUILD</option></select><p>IDENTITY: <strong>FM-1_2717</strong><br>PACKAGE: <span id="firmware-size"></span><br>SHA-256: <code id="hash"></code></p><p id="status">Validating embedded firmware…</p><div class="grid"><button id="connect" disabled>CONNECT FM1</button><button id="install" disabled>INSTALL FIRMWARE</button><a id="firmware-download" hidden>DOWNLOAD .FWSC</a></div><div id="pair-picker" hidden><p>Choose the FM1 MIDI pair:</p><select id="pair"></select><button id="choose-pair">IDENTIFY</button></div><p><label><input type="checkbox" id="confirm"> I have backed up my projects and verified that I can recover my FM1.</label></p><p><small>Requires desktop Chrome or Edge, Web MIDI SysEx and an HTTPS or localhost page. Firmware update proceeds only after the connected FM1 approves CHECK. The existing trusted OTA loader performs WRITE. This build has not been validated on physical FM1 hardware. No CORE2 edition is included. Back up projects before installing.</small></p><p>UPDATE PROGRESS <strong id="progress-percent" aria-live="off">0%</strong></p><progress id="progress" value="0" max="100"></progress><p id="phase" aria-live="polite"></p>
+<div id="install-result" class="install-result" hidden role="status" aria-live="polite"><div><strong id="result-icon">✓</strong> <strong id="result-title">INSTALLATION COMPLETE</strong></div><p id="result-detail"></p><button id="verify-retry" type="button" hidden>CHECK FM1 CONNECTION AGAIN</button><button id="manual-confirm" type="button" hidden>I SEE __SCRIPTURE_VERSION__ RUNNING ON MY FM1</button></div><div id="log"></div></div><p><small>Felucca MIDI/OTA foundation: Leo Kuroshita / Hügelton Instruments, GPL-3.0. Full credits are in README.md.</small></p></main>
+<script id="firmware" type="application/octet-stream">__SCRIPTURE_FW_BASE64__</script>
+<script>/* SPDX-License-Identifier: GPL-3.0-only
+ * SCRIPTURE WebInstaller, adapted from RUPTURE V2.1.5 - SikkenWorks, 2026.
+ * Cross-firmware loader detection adapted from the supplied B1 V4.3 SLOOP Transition HF2 installer.
+ * FM-1 transport wire format ported from Felucca's GPL-3.0-only
+ * tools/fm1_install.py by Leo Kuroshita / Hügelton Instruments.
+ * Provides two-stage USB MIDI SysEx OTA: running app -> loader -> app.
+ * No device or network I/O is performed before the user clicks Connect.
+ */
+(function (root) {
+'use strict';
+const C = Object.freeze({
+  HASH_ET: 'cb014b49a1a099dc388f7cd094d9b353e75cd7414080cf958c25b588af0f4591',
+  HASH_ET_STOCKHEAD: 'a9a2e93464107e87c344c365253b277769644f591719316cf0d2c8d64143c15e',
+  KNOWN_HEAD_HASH: 'a65e0e1a2fad1db943c00b529b45553c524257146145db61b69628cefcf2b2c9',
+  STOCK_HEAD_HASH: 'd9f43191777656de01c7bed4f9e9ba2e34e94832c5d2ed02c3fc7ab7a6d9bd67',
+  HASH_STOCK: 'db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a',
+  ID_ET: 'FM-1_1500',
+  ET_LENGTH: 610086,
+  MARKER: String.fromCharCode(70,69,76,85,67,67,65,45,76,79,65,68,69,82,45,49),
+  QUERY: [0xF0,0x00,0x32,0x45,0x00,0x00,0x00,0x40,0x7F,0xF7],
+  UPGRADE: [0xF0,0x22,0x24,0x35,0x7F,0xF7],
+  FINISH_CHECK: 0xE0000000,
+  FINISH_WRITE: 0xF0000000,
+  MAX_REQUEST: 512,
+  LOADER_WAIT_MS: 90000,
+  BOOT_WAIT_MS: 40000,
+});
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+function u32(x, offset) { return (x[offset] | x[offset+1]<<8 | x[offset+2]<<16 | x[offset+3]<<24)>>>0; }
+function textBytes(s) { return new Uint8Array(Array.from(s, c=>c.charCodeAt(0))); }
+function hex(bytes) { return Array.from(bytes, b=>b.toString(16).padStart(2,'0')).join(''); }
+function pack7(data) {
+  let acc=0, count=0; const out=[];
+  for (const b of data) { acc |= b<<count; count+=8; while(count>=7){out.push(acc&127);acc>>>=7;count-=7;} }
+  if (count) out.push(acc&127);
+  return new Uint8Array(out);
+}
+function unpack7(data) {
+  let acc=0, count=0; const out=[];
+  for (const b of data) { if (b>127) return new Uint8Array(0); acc|=b<<count; count+=7;
+    while(count>=8){out.push(acc&255);acc>>>=8;count-=8;} }
+  return new Uint8Array(out);
+}
+function wrap(body) { const p=pack7(body), packet=new Uint8Array(p.length+2);packet[0]=0xF0;packet.set(p,1);packet[packet.length-1]=0xF7; return packet; }
+function unwrap(packet) { if (!packet||packet.length<3||packet[0]!==0xF0||packet[packet.length-1]!==0xF7) return null; return unpack7(packet.subarray(1,packet.length-1)); }
+function response(addr,data,flag=0) {
+  const n=data.length, b=new Uint8Array(15+n); b.set([0x00,0x59,0x30,(n+8)&255,(n+8)>>>8,0,flag],0);
+  b[7]=addr&255;b[8]=(addr>>>8)&255;b[9]=(addr>>>16)&255;b[10]=(addr>>>24)&255;
+  b[11]=n&255;b[12]=(n>>>8)&255;b[13]=0;b.set(data,14);
+  let sum=0;for(let k=6;k<b.length-1;k++)sum=(sum+b[k])&255;
+  b[b.length-1]=(~sum)&255;
+  return wrap(b);
+}
+function parseRequest(packet) {
+  const b=unwrap(packet);if(!b||b.length!==15||b[0]!==0||b[1]!==0x59||b[2]!==0x30)return null;
+  let sum=0;for(let i=6;i<14;i++)sum=(sum+b[i])&255;
+  if(((~sum)&255)!==b[14])return null;
+  return {flag:b[6],addr:u32(b,7),n:b[11]|b[12]<<8|b[13]<<16};
+}
+function parseIdentity(packet) {
+  const b=unwrap(packet);if(!b||b.length!==34||b[0]!==0||b[1]!==0x59||b[2]!==0x11)return null;
+  /* RUPTURE V2.1.5 connection fix: the FM1 reply holds a 27-byte C string. Since
+   * V1.85.2 bytes 24..26 ALSO carry the binary JEDEC flash-chip ID. Never
+   * remove every NUL and concatenate the JEDEC bytes onto FM-1_2717: that
+   * turns a real reply into a false "no FM1 found". Stop at the FIRST NUL. */
+  const payload=b.subarray(6,33);
+  const end=payload.indexOf(0);
+  if(end<=0)return null;
+  const textBytes=payload.subarray(0,end);
+  if(textBytes.some(x=>x<32||x>=127))return null;
+  const txt=Array.from(textBytes,x=>String.fromCharCode(x)).join('');
+  const m=/^([^_]+)_(\d+)$/.exec(txt);if(!m)return null;
+  const jedec=((payload[24]<<16)|(payload[25]<<8)|payload[26])>>>0;
+  return {text:txt, model:m[1],version:Number(m[2]),loader:m[1].toLowerCase().startsWith('ota-'),jedec};
+}
+function productOf(raw) {
+  if(raw.length<960)throw new Error('Not a valid FM-1 firmware package (too small).');
+  let s='';for(let i=0;i<20;i++){const b=raw[i*48+47];if(b!==0x7D)s+=String.fromCharCode((b-i-1)&255);}
+  return s;
+}
+function logicalImage(raw) {
+  const out=new Uint8Array(raw.length-20);for(let i=0;i<20;i++)out.set(raw.subarray(i*48,i*48+47),i*47);
+  out.set(raw.subarray(960),940);return out;
+}
+function modelOf(product){
+  const model=String(product).split('_')[0].replace(/^ota-/i,'').toUpperCase();
+  // Recognized FM1 firmware families share the same AC791N USB-MIDI updater
+  // handshake. Device-side CHECK still decides whether installation is allowed.
+  if(['FM-1','FM1','BEETLE','FELUCCA','SLOOP','X0X','CLIPPER'].includes(model))return 'FM-1';
+  return model;
+}
+/* Keep the OTA allowlist in sync with the embedded release identity.
+ * FM-1_989 was the compatibility starting point; V0.90-V0.93 are
+ * deliberately excluded because their protected header differs.
+ * No stock firmware or unknown loader is accepted on the ETCH path. */
+function requiresRestoreBridge(identity){
+  const m=/^FM-1_(\d+)$/.exec(identity||'');
+  if(!m)return false;
+  const v=Number(m[1]);
+  return v===989 || (v>=994 && v<=1037);
+}
+/* Historical ETCH revisions, retained for regression tests and familiar-source labelling. */
+// B1 HF2 (user-proven installer) also accepts the actual Felucca/SLOOP
+// OTA loader family. This checks loader identity, not the USB port label.
+// The originating application still MUST pass the complete device-side
+// CHECK stage before any write to this loader is attempted.
+function isApprovedOtaLoader(id){
+  return !!id && id.loader===true && /^ota-FM-1_(?:015|9\d\d)$/i.test(id.text);
+}
+function isSupportedEtchIdentity(identity){
+  if(identity==='ota-FM-1_015')return true;
+  const match=/^FM-1_(\d+)$/.exec(identity);
+  if(!match)return false;
+  const v=Number(match[1]);
+  const latest=Number(C.ID_ET.split('_')[1]);
+  return v===989||(Number.isSafeInteger(v)&&v>=994&&v<=1048)||v===1401||v===1461||v===1462||v===latest;
+}
+/* Cross-firmware entry: allow any normally identified M-VAVE FM-1 revision to
+ * ATTEMPT the running firmware's genuine, device-side OTA CHECK. This is not
+ * an allow-all write or a bypass of the installed firmware's validation.
+ * Only the known FM-1 loader identity may skip that CHECK (recovery case). */
+function isCompatibleFm1Identity(identity){
+  // Never guess arbitrary firmware IDs: require a valid 00 59 SysEx identity
+  // from a known FM1 family or the pinned community OTA loader.
+  if(/^ota-FM-1_(?:015|9\d\d)$/i.test(identity||''))return true;
+  const m=/^([A-Za-z0-9-]+)_(\d{1,10})$/.exec(identity||'');
+  return !!m && modelOf(identity)==='FM-1';
+}
+function isCrossFirmwareSource(identity){
+  return isCompatibleFm1Identity(identity) && !isSupportedEtchIdentity(identity);
+}
+/* The source firmware's own OTA CHECK remains authoritative. This policy
+ * only picks a package boot-header candidate, not permission to write. */
+/* Bootheader family is NOT the same as firmware family.
+ * These source identities have been independently reproduced from preserved
+ * ETCH .fwsc releases. V1.39..V1.39 contain the original V15 head, despite
+ * reporting FM-1_1034..1038. Sending the ETCH-head package to the old
+ * V1.39 updater reproduces -5 after 18 read requests. The V15-head variant
+ * passes that exact old CHECK and reaches 65 requests without touching the
+ * protected flash header. Do not infer protected-head identity from "ETCH".
+ * Outside pinned versions, this is only a candidate, never a guarantee. */
+function pinnedSourceHead(identity){
+  const m=/^FM-1_(\d+)$/.exec(identity||'');
+  if(!m)return null;
+  const v=Number(m[1]);
+  if(v>=1034&&v<=1038)return 'stock';
+  if(v===989||(v>=1040&&v<=1048)||v===1401||v===1461||v===1462||v===1485)return 'etch';
+  return null;
+}
+function recommendedHeadForSource(identity){
+  const pinned=pinnedSourceHead(identity);
+  if(pinned)return pinned;
+  // Other families/undocumented revisions: V15 head is the conservative
+  // candidate, but actual hardware CHECK remains authoritative.
+  return 'stock';
+}
+function explainCheckFailure(identity,head,reads){
+  const pinned=pinnedSourceHead(identity);
+  if(pinned&&head!==pinned){
+    return 'KNOWN HEADER MISMATCH: '+identity+' requires the '+(pinned==='stock'?'original V15':'legacy ETCH')+' bootheader in the archived reference. The selected '+head+' variant is incompatible; change to AUTO. No WRITE stage was reached.';
+  }
+  if(reads>=17&&reads<=19){
+    return 'The source firmware stopped after '+reads+' blocks, consistent with rejection while validating the protected bootheader (V1.39 returns OTA error -5 at 18). The device screen/error code and diagnostic log are still required to confirm this on hardware. Selected header: '+head+'. No WRITE stage was reached.';
+  }
+  return 'The source firmware stopped during CHECK after '+reads+' blocks. Inspect its screen and diagnostic log. No WRITE stage was reached.';
+}
+async function digestSHA(raw) {
+  if(!root.crypto?.subtle)throw new Error('SHA-256 unavailable. Use Chrome or Edge on HTTPS or localhost.');
+  return hex(new Uint8Array(await root.crypto.subtle.digest('SHA-256',raw)));
+}
+async function verifyPackage(raw,kind) {
+  if(!(raw instanceof Uint8Array))raw=new Uint8Array(raw);
+  const hash=await digestSHA(raw);
+  const etchKind=kind==='etch'||kind==='etch-stockhead';
+  const wanted=kind==='etch'?C.HASH_ET:kind==='etch-stockhead'?C.HASH_ET_STOCKHEAD:kind==='stock'?C.HASH_STOCK:null;
+  if(!wanted||hash!==wanted)throw new Error('Firmware SHA-256 verification failed for '+kind+'. Nothing will be sent.');
+  if(etchKind&&raw.length!==C.ET_LENGTH)throw new Error('Reference firmware package has unexpected size.');
+  const product=productOf(raw);
+  if(!/^FM-1_\d+$/.test(product))throw new Error('Package is not for the M-VAVE FM-1.');
+  if(etchKind&&product!==C.ID_ET)throw new Error('ETCH package identity mismatch.');
+  if(etchKind) {
+    /* Different FM1 firmware bases can have different protected 16-KiB headers.
+     * Compare the exact known installed physical header before allowing any
+     * package to be sent. This does not replace physical recovery proof. */
+    const logical=logicalImage(raw);
+    if(logical.length<0x4400)throw new Error('ETCH package truncated before protected flash header.');
+    const headHash=await digestSHA(logical.slice(0x400,0x4400));
+    const expected=kind==='etch'?C.KNOWN_HEAD_HASH:C.STOCK_HEAD_HASH;
+    if(headHash!==expected)throw new Error('The '+kind+' protected head does not match the pinned FM1 reference. Nothing will be sent.');
+  }
+
+  if(etchKind) {
+    const marker=textBytes(C.MARKER);let present=false;
+    search:for(let i=0;i+marker.length<=raw.length;i++){
+      if(raw[i]!==marker[0])continue;
+      for(let j=1;j<marker.length;j++)if(raw[i+j]!==marker[j])continue search;
+      present=true;break;
+    }
+    if(!present)throw new Error('ETCH package lacks the expected OTA loader marker.');
+  }
+  return {kind,raw,product,hash,image:logicalImage(raw)};
+}
+function fromBase64(base64){
+  if(typeof root.atob!=='function')throw new Error('Embedded firmware decoder unavailable');
+  const b=root.atob(base64.replace(/\s/g,'')), out=new Uint8Array(b.length);
+  for(let i=0;i<b.length;i++)out[i]=b.charCodeAt(i);return out;
+}
+/* OTA may revisit the same offsets and request blocks out of order. Counting
+ * unique bytes SERVED is the measurable transport progress; the separate
+ * loader does not expose its internal flash-erase/programming counters. */
+function byteCoverage(total){
+  if(!Number.isSafeInteger(total)||total<=0)throw new Error('Invalid firmware size for progress');
+  const seen=new Uint8Array(total);let bytes=0;
+  return (start,length)=>{
+    if(!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||
+       start<0||length<0||start>total||length>total-start)throw new Error('Invalid OTA progress range');
+    for(let i=start;i<start+length;i++)if(!seen[i]){seen[i]=1;bytes++;}
+    return {bytes,percent:Math.min(99,Math.floor(100*bytes/total))};
+  };
+}
+class Link {
+  constructor(input,output) {this.input=input;this.output=output;this.queue=[];this.waiter=null;this.closed=false;
+    this.receive=e=>{const p=new Uint8Array(e.data);if(p[0]!==0xF0)return;
+      if(this.waiter){const w=this.waiter;this.waiter=null;w(p);}else if(this.queue.length<256)this.queue.push(p);};
+  }
+  async open(){await this.input.open();try{await this.output.open();}catch(e){await this.input.close();throw e;}
+    this.input.addEventListener('midimessage',this.receive);await sleep(250);return this;
+  }
+  send(p){if(this.closed||this.input.state==='disconnected'||this.output.state==='disconnected')return false;
+    try{this.output.send(p);return true;}catch(e){return false;}}
+  get lost(){return this.closed||this.input.state==='disconnected'||this.output.state==='disconnected';}
+  async next(ms){if(this.queue.length)return this.queue.shift();
+    if(this.closed)return null;
+    return new Promise(res=>{let done=false;const timer=setTimeout(()=>{if(done)return;done=true;this.waiter=null;res(null);},ms);
+      this.waiter=p=>{if(done)return;done=true;clearTimeout(timer);res(p);};});
+  }
+  drain(){this.queue.length=0;}
+  async close(){if(this.closed)return;this.closed=true;
+    this.input.removeEventListener('midimessage',this.receive);
+    if(this.waiter){const w=this.waiter;this.waiter=null;w(null);}
+    try{await this.input.close();}catch(_e){} try{await this.output.close();}catch(_e){}
+  }
+}
+class Engine {
+  constructor(access,log,progress){this.access=access;this.log=log;this.progress=progress;this.active=null;this.lastSeen=null;this.transferAcknowledged=false;}
+  ports(){return {ins:Array.from(this.access.inputs.values()).filter(x=>x.state==='connected'),
+    outs:Array.from(this.access.outputs.values()).filter(x=>x.state==='connected')};}
+  static known(name){return /(?:scripture|rupture|etch|fm[\s-]?1|m[\s-]?vave|felucca|beetle|sloop|x0x|fomni|melodee|ota|composite|sinco|usb[\s-]?midi|jieli|jie[\s-]?li|wl80|wl82|midi[\s-]?function)/i.test(name||'');}
+  pairs(autoOnly=true){const p=this.ports(),pairs=[];
+    if(!autoOnly){for(const input of p.ins)for(const output of p.outs)pairs.push({input,output});return pairs;}
+    for(const input of p.ins){if(!Engine.known(input.name))continue;
+      let out=p.outs.find(x=>x.name===input.name);
+      if(!out){const base=input.name.replace(/\s+\d+$/,'');const matches=p.outs.filter(x=>x.name.replace(/\s+\d+$/,'')===base);if(matches.length===1)out=matches[0];}
+      if(!out){const root=n=>n.toLowerCase().replace(/midi|input|output|port|in|out|[0-9]|[\s:_()\[\]-]/g,'');
+        const base=root(input.name);const matches=p.outs.filter(x=>base.length>=3&&root(x.name)===base);
+        if(matches.length===1)out=matches[0];}
+      if(!out&&p.outs.length===1)out=p.outs[0];
+      if(out)pairs.push({input,output:out});
+    }
+    return pairs;
+  }
+  async handshake(link,tries=3){link.drain();for(let j=0;j<tries;j++){
+    if(!link.send(C.QUERY))return null;
+    const until=Date.now()+1100;
+    while(Date.now()<until){const p=await link.next(Math.max(50,until-Date.now()));if(!p)break;
+      const id=parseIdentity(p);if(id)return id;}
+  }return null;}
+  async find(want=null,explicit=null){
+    const pairs=explicit?[explicit]:this.pairs(true);
+    if(!explicit){
+      /* Windows may expose the FM1 as a generic "USB MIDI" port, MIDIIN2,
+       * or a driver-specific name. Name matching is only a speed hint;
+       * a verified 00 59 11 identity reply is the actual trust boundary.
+       * Limit the fallback to 16 input/output combinations and use QUERY
+       * only: this path NEVER sends UPGRADE or writes firmware. */
+      const all=this.pairs(false);
+      if(all.length<=16){
+        let extras=0;
+        for(const pair of all)if(!pairs.some(p=>p.input===pair.input&&p.output===pair.output)){
+          pairs.push(pair);extras++;
+        }
+        if(extras)this.log('Connection: checking '+extras+' additional MIDI pair(s) with read-only identity queries.');
+      }else this.log('Connection: '+all.length+' MIDI pairs, restricting automatic scan to named devices; use manual MIDI selection for other ports.');
+    }
+    for(const pair of pairs){let link=null;try{
+      this.log('Identity query: '+pair.input.name+' -> '+pair.output.name);
+      link=await new Link(pair.input,pair.output).open();const id=await this.handshake(link,2);
+      if(id&&(!want||want(id))){this.active=link;return {link,id,pair};}
+    }catch(e){this.log('Connection attempt: '+e.message);}
+      if(link)await link.close();
+    }return null;
+  }
+  /**
+   * USB enumeration is not synchronous with MIDI-port changes on Windows.
+   * Probe remembered/name-matched ports first; if a VERIFIED FM1 just entered
+   * update mode, we may READ-ONLY probe unmatched port pairs to locate its new
+   * MIDI identity. Never issue UPGRADE/WRITE through a fallback probe.
+   */
+  async waitFor(want,ms,opts={}){
+    const start=Date.now();let lastReported='',lastPorts='',lastFallback=0,lastHeartbeat=0;
+    const allowReadOnlyFallback=opts.allowReadOnlyFallback===true;
+    const pollMs=opts.pollMs||900;
+    const seenSet=new Set();
+    // Never hammer a still-running application during its OTA handoff. A
+    // successful CHECK ACK is NOT proof that the source app committed the
+    // loader and rebooted. Opening/closing old MIDI endpoints during the
+    // staging/reset window may itself interfere with the transition.
+    const handoff=opts.handoff===true;
+    const quietMs=handoff?(opts.quietMs??8500):0;
+    const originalIdentity=handoff?String(opts.originalIdentity||''):'';
+    const originalSeen={count:0,first:0,last:0};
+    let nextProbeAt=0, lastPortFingerprint='', quietLogged=false;
+    this.lastHandoff=null;
+    while(Date.now()-start<ms){
+      if(opts.phaseLabel&&Date.now()-lastHeartbeat>=8000){
+        const elapsed=Date.now()-start;
+        this.progress('loader',Math.min(95,Math.floor(95*elapsed/ms)),opts.phaseLabel+' · '+Math.ceil((ms-elapsed)/1000)+'s remaining');
+        this.log('Waiting for OTA USB-MIDI enumeration ('+Math.round(elapsed/1000)+'s).');
+        lastHeartbeat=Date.now();
+      }
+      const p=this.ports();const now=p.ins.map(x=>x.name+' ('+x.state+')').join(',')+' <- '+p.outs.map(x=>x.name+' ('+x.state+')').join(',');
+      if(now!==lastPorts){this.log('Available MIDI ports: '+(now.trim()==='<-'?'none':now));lastPorts=now;}
+      if(handoff && !quietLogged){
+        this.log('OTA handoff: keeping MIDI ports untouched for '+(quietMs/1000).toFixed(1)+'s after CHECK. No identity query or WRITE during quiet period.');
+        quietLogged=true;
+      }
+      // Observe Web MIDI enumeration only; do not open any port during the
+      // critical device-side flash staging/reset interval.
+      if(handoff && Date.now()-start<quietMs){await sleep(Math.min(pollMs,quietMs-(Date.now()-start)));continue;}
+      // On an unchanged old-app port, do not repeatedly open/close at 900ms.
+      // A newly enumerated loader bypasses this throttle immediately.
+      const fingerprint=p.ins.map(x=>x.id+':'+x.name+':'+x.state).join('|')+'>'+p.outs.map(x=>x.id+':'+x.name+':'+x.state).join('|');
+      if(handoff && fingerprint===lastPortFingerprint && Date.now()<nextProbeAt){await sleep(pollMs);continue;}
+      lastPortFingerprint=fingerprint;
+      if(handoff)nextProbeAt=Date.now()+(opts.probeIntervalMs??5000);
+      const pairs=this.pairs(true);
+      // A different device can connect while we are waiting. A fallback
+      // identity QUERY is permitted only after the user identified their FM1.
+      if(allowReadOnlyFallback&&Date.now()-lastFallback>=2500){
+        const all=this.pairs(false);
+        if(all.length<=16){
+          for(const pair of all)if(!pairs.some(x=>x.input===pair.input&&x.output===pair.output))pairs.push(pair);
+          if(all.length)this.log('OTA reconnect: checking up to '+pairs.length+' MIDI port pairs with read-only identity queries.');
+        }else this.log('OTA reconnect: '+all.length+' port pairs available; limiting read-only probes to named FM1 candidates.');
+        lastFallback=Date.now();
+      }
+      for(const pair of pairs){
+        let link=null;
+        try{
+          link=await new Link(pair.input,pair.output).open();
+          const id=await this.handshake(link,1);
+          if(id){
+            this.lastSeen=id;
+            if(id.text!==lastReported){
+              this.log('Reconnected as '+id.text+' on '+pair.input.name+' -> '+pair.output.name);
+              lastReported=id.text;
+            }
+            if(want(id)){this.active=link;this.lastHandoff={state:'loader-confirmed',identity:id.text};return {link,id,pair};}
+            if(handoff && !id.loader && originalIdentity && id.text===originalIdentity){
+              originalSeen.count++;
+              if(!originalSeen.first)originalSeen.first=Date.now();
+              originalSeen.last=Date.now();
+              if(Date.now()-start>=(opts.runningAbortMs??30000) && originalSeen.count>=2){
+                this.lastHandoff={state:'running-returned',identity:id.text,seen:originalSeen.count,elapsedMs:Date.now()-start};
+                this.log('OTA HANDOFF FAILED: '+id.text+' still reports RUNNING after '+Math.round((Date.now()-start)/1000)+'s and '+originalSeen.count+' confirmations. This is not the OTA loader. No WRITE attempted. Check the FM1 screen for an OTA error code.');
+                if(link)await link.close();
+                return null;
+              }
+            }
+            if(id.loader&&!seenSet.has(id.text)){
+              seenSet.add(id.text);
+              this.log('Different OTA loader identity '+id.text+' detected. Refusing unsupported loader WRITE.');
+            }
+          }
+        }catch(e){this.log('Reconnect attempt '+pair.input.name+': '+e.message);}
+        if(link)await link.close();
+      }
+      await sleep(pollMs);
+    }
+    this.lastHandoff={state:'timeout',identity:this.lastSeen?.text||null,elapsedMs:Date.now()-start};
+    this.log('OTA reconnect timeout after '+Math.round((Date.now()-start)/1000)+' seconds. Last identity: '+(this.lastSeen?this.lastSeen.text:'none')+'. No WRITE attempted.');
+    return null;
+  }
+  async waitForB1HF2(want,ms){
+    const start=Date.now();let lastReported='', lastPorts='';
+    this.lastSeen=null;
+    this.log('B1 HF2-compatible OTA reconnect: checking live USB-MIDI ports and verifying loader identity.');
+    while(Date.now()-start<ms){
+      const p=this.ports();const now=p.ins.map(x=>x.name).join(',')+' <- '+p.outs.map(x=>x.name).join(',');
+      if(now!==lastPorts){this.log('Available MIDI ports: '+(now.trim()==='<-'?'none':now));lastPorts=now;}
+      let pairs=this.pairs(true);
+      if(!pairs.length){
+        const ports=this.ports();
+        if(ports.ins.length===1&&ports.outs.length===1){
+          pairs=[{input:ports.ins[0],output:ports.outs[0]}];
+          if(Date.now()-start<1500)this.log('Reconnecting using the only available MIDI input/output pair (read-only identity query).');
+        }
+      }
+      for(const pair of pairs){
+        let link=null;
+        try{
+          link=await new Link(pair.input,pair.output).open();
+          const id=await this.handshake(link,2);
+          if(id){
+            this.lastSeen=id;
+            if(id.text!==lastReported){this.log('Reconnected as '+id.text+' on '+pair.input.name+' -> '+pair.output.name);lastReported=id.text;}
+            if(want(id)){this.active=link;return {link,id,pair};}
+          }
+        }catch(e){this.log('Reconnect attempt: '+e.message);}
+        if(link)await link.close();
+      }
+      await sleep(900);
+    }
+    return null;
+  }
+  async serve(link,image,finish,idleMs,report){let count=0,last=Date.now();
+    while(true){const pkt=await link.next(1000);
+      if(!pkt){if(link.lost)throw new Error('FM-1 USB-MIDI disconnected during update.');
+        if(Date.now()-last>idleMs){const error=new Error('FM-1 stopped requesting firmware data during '+(finish===C.FINISH_CHECK?'CHECK':'WRITE')+'. '+count+' blocks served; last request was '+(Date.now()-last)+' ms ago. Record any OTA FAIL code on the FM1 screen.');error.blocksServed=count;error.stage=finish===C.FINISH_CHECK?'CHECK':'WRITE';throw error;}
+        continue;}
+      const r=parseRequest(pkt);if(!r)continue;last=Date.now();
+      if(r.addr===C.FINISH_CHECK||r.addr===C.FINISH_WRITE){
+        // Refuse a mismatched stage instead of acknowledging the wrong transition.
+        if(r.addr!==finish)throw new Error('Unexpected OTA stage completion '+r.addr.toString(16)+'. Expected '+finish.toString(16)+'. No success acknowledgement sent.');
+        if(r.n!==8)throw new Error('Unexpected OTA completion read length '+r.n+'. No success acknowledgement sent.');
+        if(!link.send(response(r.addr,textBytes('success\0'))))throw new Error('Unable to acknowledge completed update stage.');
+        this.log('OTA '+(finish===C.FINISH_CHECK?'CHECK':'WRITE')+' reached completion after '+count+' data blocks. Holding MIDI port open for final acknowledgement.');
+        // Web MIDI .send() is asynchronous. Closing immediately may discard the
+        // only success response before the FM1 finishes the OTA state change.
+        await sleep(1200);
+        return count;
+      }
+      if(r.n>C.MAX_REQUEST||r.addr>image.length||r.n>image.length-r.addr){
+        throw new Error('Device requested data outside firmware: '+r.addr+' + '+r.n+'. Update aborted.');
+      }
+      await sleep(10);
+      if(!link.send(response(r.addr,image.subarray(r.addr,r.addr+r.n),r.flag)))throw new Error('Unable to send firmware data via USB-MIDI.');
+      count++;if(count<=3||count%32===0)this.log('OTA request '+count+': offset '+r.addr+', bytes '+r.n);report(count,r.addr+r.n,r.addr,r.n);
+    }
+  }
+  async install(initial,pkg){
+    this.transferAcknowledged=false;
+    if(modelOf(initial.id.text)!==modelOf(pkg.product))throw new Error('Wrong device: '+initial.id.text+' for '+pkg.product+'.');
+    let dev=initial;
+    if(!dev.id.loader){
+      this.progress('check',0,'Checking package on the FM1');this.log('Device '+dev.id.text+'; requesting firmware-update handshake for '+pkg.product+'.');
+      if(!dev.link.send(C.UPGRADE))throw new Error('Could not start update handshake.');
+      await sleep(2000);
+      /* CHECK may request the same block repeatedly. Only distinct bytes
+       * requested and served advance READ, never time or request count. */
+      const checked=byteCoverage(pkg.image.length);
+      let checkHigh=0;
+      try{await this.serve(dev.link,pkg.image,C.FINISH_CHECK,8000,(n,end,start)=>{
+        const coverage=checked(start,end-start);
+        checkHigh=Math.max(checkHigh,coverage.percent);
+        this.progress('check',checkHigh,'Reading / verifying firmware · '+checkHigh+'% · '+coverage.bytes+' unique bytes');
+      });}
+      catch(err){
+        const head='etch';
+        throw new Error('The running firmware '+dev.id.text+' did not approve the SCRIPTURE package during OTA CHECK ('+err.message+'). '+explainCheckFailure(dev.id.text,head,err.blocksServed||0)+' No installer-side bypass was attempted. Save the diagnostic log.');
+      }
+      finally{await dev.link.close();}
+      this.progress('check',100,'CHECK confirmed by FM1 · reading complete');
+      this.log('Running firmware confirmed CHECK stage. The OTA loader should appear next.');
+      this.progress('loader',0,'Waiting for OTA loader · waiting for safe USB handoff');
+      // No arbitrary read-only probing during staging. The original running
+      // app may still be committing the loader to flash after CHECK ACK.
+      this.lastSeen=null;
+      // SLOOP/Felucca FM-1_900: use the actual B1 V4.3 HF2 transition
+      // routine supplied by the user. Unlike the old ETCH path, this accepts
+      // the authenticated identity of the ota-FM-1_9xx loader. CHECK and
+      // package validation above are mandatory; a mere port name is not enough.
+      const b1HF2Source=initial.id.text==='FM-1_900';
+      if(b1HF2Source){
+        this.log('Using B1 HF2-proven SLOOP/Felucca transition (FM-1_900).');
+        await sleep(3000);
+        dev=await this.waitForB1HF2(isApprovedOtaLoader,45000);
+      }else{
+        dev=await this.waitFor(id=>isApprovedOtaLoader(id),C.LOADER_WAIT_MS,{
+          handoff:true, originalIdentity:initial.id.text, quietMs:8500,
+          runningAbortMs:30000, probeIntervalMs:5000,
+          allowReadOnlyFallback:true,phaseLabel:'Waiting for OTA loader'
+        });
+      }
+      if(!dev){
+        const state=this.lastHandoff;
+        if(state?.state==='running-returned'){
+          throw new Error('OTA HANDOFF FAILED: '+state.identity+' is still RUNNING after CHECK, not the loader. The original firmware did not complete its loader handoff. No WRITE occurred. Read the FM1 display for its exact OTA FAIL/error code and download the diagnostic log. Do NOT retry blindly; use the stock-restore route provided by that firmware if needed.');
+        }
+        throw new Error('A compatible FM1 OTA loader (ota-FM-1_015 or ota-FM-1_9xx) was not confirmed after CHECK. Last identity: '+(state?.identity||this.lastSeen?.text||'none')+'. No WRITE occurred. Read the device display and download the diagnostic log. If already in confirmed OTA mode, reconnect with the verified package rather than restarting an unconfirmed upgrade.');
+      }
+    }else{
+      if(!isApprovedOtaLoader(dev.id))throw new Error('Unknown OTA loader '+dev.id.text+'. Use the installer that created this loader; writing here is unsafe.');
+      this.log('Confirmed FM1 OTA loader; resuming package transfer.');
+    }
+    this.progress('write',0,'Sending firmware to the OTA loader');
+    if(!dev.link.send(C.UPGRADE))throw new Error('Could not start loader transfer.');
+    await sleep(2000);
+    /* Loader may ask for firmware chunks out of order. The highest byte offset
+     * is NOT transfer progress; count unique bytes served instead. This is
+     * actual host transfer, not a claim about internal flash erase progress. */
+    const transmitted=byteCoverage(pkg.image.length);
+    let high=0;
+    try{await this.serve(dev.link,pkg.image,C.FINISH_WRITE,180000,(n,end,start,length)=>{
+      const coverage=transmitted(start,length);
+      high=Math.max(high,coverage.percent);
+      this.progress('write',high,'OTA WRITE · '+high+'% of unique firmware bytes requested by loader');
+    });}
+    finally{await dev.link.close();}
+    // Device-side FINISH_WRITE is authoritative for successful transfer;
+    // the firmware's subsequent USB reboot is an independent verification.
+    this.transferAcknowledged=true;
+    this.lastSeen=null;
+    this.progress('reboot',100,'Transfer complete · Waiting for FM1 reboot');
+    this.log('OTA loader acknowledged the complete WRITE. Reboot verification is separate from the successful transfer.');
+    let back=null;
+    try{
+      await sleep(2200);
+      back=await this.waitFor(id=>!id.loader && id.text===pkg.product,C.BOOT_WAIT_MS,{
+        allowReadOnlyFallback:true,pollMs:900
+      });
+    }catch(e){
+      this.log('Post-reboot identity check unavailable: '+e.message);
+      return {transferred:true,verified:false,reason:'The read-only MIDI identity check failed: '+e.message};
+    }
+    if(!back){
+      const portList=this.ports();
+      const hasRupture=portList.ins.some(p=>Engine.known(p.name)&&/scripture|rupture/i.test(p.name)) &&
+        portList.outs.some(p=>Engine.known(p.name)&&/scripture|rupture/i.test(p.name));
+      const detail=hasRupture
+        ? 'Windows exposed SCRIPTURE MIDI ports again, but the FM1 did not answer a read-only identity query.'
+        : 'The running FM1 did not answer a read-only identity query before the reconnect timeout.';
+      this.log('Firmware transfer completed. '+detail+' Verify __SCRIPTURE_VERSION__ on the FM1 screen.');
+      return {transferred:true,verified:false,reason:detail};
+    }
+    const identity=back.id.text;
+    await back.link.close();
+    this.active=null;
+    this.log('OTA WRITE complete; running FM1 answered '+identity+' after reboot. Verify __SCRIPTURE_VERSION__ on the FM1 screen (USB identity is shared between versions).');
+    return {transferred:true,verified:true,identity};
+  }
+  async cleanup(){if(this.active){try{await this.active.close();}catch(_e){}this.active=null;}}
+}
+const api={requiresRestoreBridge,C,pack7,unpack7,response,parseRequest,parseIdentity,productOf,logicalImage,modelOf,isSupportedEtchIdentity,isCompatibleFm1Identity,isCrossFirmwareSource,isApprovedOtaLoader,pinnedSourceHead,recommendedHeadForSource,explainCheckFailure,verifyPackage,fromBase64,byteCoverage,Engine,Link,unwrap,wrap};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+root.ETCHOta=api;
+
+})(window);
+</script>
+<script>
+'use strict';
+/* Use the upstream Felucca/ETCH two-phase Web MIDI SysEx protocol verbatim;
+   verify the exact local package hash and device identity before any write. */
+const PKG_HASH='__SCRIPTURE_FW_HASH__';const PKG_LEN=__SCRIPTURE_FW_LENGTH__;
+const FW_EDITIONS=Object.freeze({
+ stable:Object.freeze({source:'firmware',hash:PKG_HASH,size:PKG_LEN,file:'__SCRIPTURE_FW_FILE__',label:'SINGLE CORE TEST'})
+});
+const $=id=>document.getElementById(id);let access=null,engine=null,connected=null,pkg=null,busy=false;
+let loadTicket=0,downloadUrl=null;
+const log=s=>{$('log').textContent+='['+new Date().toLocaleTimeString()+'] '+s+'\n';$('log').scrollTop=$('log').scrollHeight;};
+let lastDisplayedProgress=0, postBootPending=false, transferComplete=false;
+function stage(name,value,message){
+ $('phase').textContent=message||name;
+ // Acknowledged transfer is complete at 100%, even if post-reboot identity
+ // cannot be read. Verified status remains visibly separate from transfer status.
+ let next=lastDisplayedProgress;
+ if(name==='check')next=Math.min(19,Math.max(0,value)*.19);
+ else if(name==='loader')next=20;
+ else if(name==='write')next=20+Math.min(75,Math.max(0,value)*.75);
+ else if(name==='reboot'||name==='done'||name==='transferred')next=100;
+ lastDisplayedProgress=Math.max(lastDisplayedProgress,next);
+ $('progress').value=lastDisplayedProgress;
+ $('progress-percent').textContent=Math.floor(lastDisplayedProgress)+'%';
+ $('progress').setAttribute('aria-valuetext',message||name);
+ if(name==='reboot'){
+   transferComplete=true;
+   $('progress').parentElement.classList.add('complete');
+   outcome('checking','The OTA loader confirmed the full firmware transfer. Waiting for the FM1 to reconnect and answer a read-only identity query.');
+ }
+ log(name+': '+(message||''));
+}
+function outcome(mode,detail){
+ const panel=$('install-result');panel.hidden=false;
+ const success=mode==='verified'||mode==='manual';
+ panel.classList.toggle('verified',success);
+ panel.classList.toggle('checking',mode==='checking');
+ panel.classList.toggle('pending',mode==='pending');
+ $('result-icon').textContent=success?'✓':mode==='checking'?'…':'!';
+ $('result-title').textContent=mode==='verified'?'INSTALLATION COMPLETE · FM1 RECONNECTED':
+   mode==='manual'?'INSTALLATION COMPLETE · CONFIRMED ON DEVICE':
+   mode==='checking'?'FIRMWARE TRANSFER COMPLETE · VERIFYING REBOOT':
+   'TRANSFER COMPLETE · REBOOT NOT VERIFIED';
+ $('result-detail').textContent=detail;
+ $('verify-retry').hidden=mode!=='pending';
+ $('manual-confirm').hidden=mode!=='pending';
+ postBootPending=mode==='pending';
+ $('firmware-choice').disabled=busy||postBootPending;
+}
+function verifiedPostBoot(identity){
+ stage('done',100,'100% · Firmware sent · FM1 reconnected');
+ $('status').textContent='INSTALLATION COMPLETE · FM1 RECONNECTED';
+ outcome('verified','The OTA loader acknowledged the '+(pkg?.label||'selected')+' firmware transfer and the running FM1 answered '+identity+' after reboot. Confirm __SCRIPTURE_VERSION__ on the device display. Check SYSTEM INFO for __SCRIPTURE_VERSION__; package identity is shared across SCRIPTURE versions.');
+}
+function unverifiedPostBoot(reason){
+ stage('transferred',100,'100% · Firmware sent · Restart not confirmed');
+ $('status').textContent='TRANSFER COMPLETE · FM1 REBOOT NOT DETECTED';
+ outcome('pending','The OTA loader acknowledged the complete transfer, but the browser could not verify the FM1 after reboot. '+reason+' Check that RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ starts on the device. Do not flash again merely because the MIDI port disappeared.');
+}
+async function load(){
+ if(busy)return;
+ const ticket=++loadTicket,edition=$('firmware-choice').value,choice=FW_EDITIONS[edition];
+ pkg=null;$('connect').disabled=true;$('install').disabled=true;
+ $('confirm').checked=false;
+ $('status').textContent='Verifying '+(choice?.label||'selected firmware')+'…';
+ const d=$('firmware-download');if(d)d.hidden=true;
+ try{
+  if(!choice)throw Error('Unknown firmware edition. No update allowed.');
+  const ota=window.ETCHOta,source=$(choice.source);
+  if(!source)throw Error('Selected firmware payload is missing.');
+  const raw=ota.fromBase64(source.textContent);
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),x=>x.toString(16).padStart(2,'0')).join('');
+  if(ticket!==loadTicket)return;
+  if(raw.length!==choice.size||hash!==choice.hash)throw Error('Selected '+choice.label+' SHA-256/size mismatch. Nothing will be sent.');
+  const product=ota.productOf(raw);
+  if(product!=='FM-1_2717')throw Error('Firmware identity mismatch.');
+  pkg={raw,hash,product,kind:'rupture',image:ota.logicalImage(raw),edition,label:choice.label};
+  $('hash').textContent=hash;
+  $('firmware-size').textContent=(raw.length/1024).toFixed(1)+' KiB · '+choice.label;
+  $('status').textContent=choice.label+' package verified. '+'Ready to connect.';
+  if(d){
+   if(downloadUrl)URL.revokeObjectURL(downloadUrl);
+   downloadUrl=URL.createObjectURL(new Blob([raw],{type:'application/octet-stream'}));
+   d.href=downloadUrl;d.download=choice.file;d.hidden=false;
+  }
+  $('connect').disabled=false;$('install').disabled=!connected;
+  log('Validated '+choice.label+': '+product+' / SHA-256 '+hash);
+ }catch(e){
+  if(ticket!==loadTicket)return;
+  pkg=null;$('status').textContent=e.message;$('hash').textContent='NOT VERIFIED';
+  $('firmware-size').textContent='UNAVAILABLE';$('install').disabled=true;
+  log('INVALID '+(choice?.label||edition)+': '+e.message);
+ }
+}
+async function midi(){if(!window.isSecureContext)throw Error('Open this page via HTTPS or localhost to use Web MIDI.');if(!navigator.requestMIDIAccess)throw Error('Web MIDI is unavailable. Use Chrome or Edge.');
+ if(!access)access=await navigator.requestMIDIAccess({sysex:true});if(!engine)engine=new window.ETCHOta.Engine(access,log,stage);}
+async function connect(){try{await midi();$('status').textContent='Scanning connected MIDI ports (identity query only)…';
+ const ports=engine.ports();log('Browser MIDI inputs: '+(ports.ins.map(p=>p.name).join(' / ')||'NONE'));log('Browser MIDI outputs: '+(ports.outs.map(p=>p.name).join(' / ')||'NONE'));
+ if(!ports.ins.length||!ports.outs.length)throw Error('No usable MIDI input/output in the browser. Connect the powered-on FM1 via USB-C, close other MIDI apps, allow SysEx in Chrome/Edge, then retry.');
+ const d=await engine.find();if(d){showDevice(d);return;}const pairs=engine.pairs(false);
+ if(!pairs.length)throw Error('No MIDI input/output pairs found.');
+ const sel=$('pair');sel.textContent='';pairs.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p.input.name+' / '+p.output.name;sel.append(o)});$('pair-picker').hidden=false;
+ $('status').textContent='MIDI ports found but no FM1 identity reply yet. Select the FM1 input/output pair and click IDENTIFY. Check the technical log.';
+ }catch(e){$('status').textContent=e.message;log('CONNECT: '+e.message)}}
+function showDevice(d){if(window.ETCHOta.modelOf(d.id.text)!=='FM-1'){void d.link.close();throw Error('Not an FM1 device.');}
+ connected=d;$('pair-picker').hidden=true;$('status').textContent='Connected: '+d.id.text;$('install').disabled=!pkg;log('FM1 verified: '+d.id.text)}
+$('choose-pair').onclick=async()=>{try{const pair=engine.pairs(false)[Number($('pair').value)];if(!pair)throw Error('MIDI pair missing.');const d=await engine.find(null,pair);if(!d)throw Error('No FM1 identity reply on the selected ports. Check MIDI input/output pairing, power, cable and SysEx permission.');showDevice(d)}catch(e){$('status').textContent=e.message}};
+$('connect').onclick=connect;
+$('firmware-choice').onchange=()=>{if(!busy&&!postBootPending)void load();};
+$('install').onclick=async()=>{if(busy||!pkg||!connected)return;if(!$('confirm').checked){$('status').textContent='Confirm your backup and recovery preparation.';return;}
+ if(!confirm('Install RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ '+pkg.label+' on the connected FM1?'))return;
+ lastDisplayedProgress=0;transferComplete=false;$('progress').value=0;$('progress-percent').textContent='0%';
+ $('progress').parentElement.classList.remove('complete');
+ $('install-result').hidden=true;postBootPending=false;busy=true;$('install').disabled=true;$('connect').disabled=true;$('firmware-choice').disabled=true;
+ try{
+   const result=await engine.install(connected,pkg);
+   if(result?.verified)verifiedPostBoot(result.identity);
+   else if(result?.transferred)unverifiedPostBoot(result.reason||'The device did not answer the identity query.');
+   else throw new Error('No confirmed firmware transfer result.');
+ }catch(e){
+   if(engine?.transferAcknowledged||transferComplete){
+     log('Firmware transfer was acknowledged; subsequent reconnect check: '+e.message);
+     unverifiedPostBoot('Post-reboot verification could not finish: '+e.message);
+   }else{
+     $('status').textContent='INSTALLATION STOPPED · '+e.message;
+     $('phase').textContent='Update stopped before confirmed transfer completion';
+     log('STOP: '+e.message);
+   }
+ }
+ finally{await engine.cleanup();connected=null;busy=false;$('install').disabled=true;$('connect').disabled=false;$('firmware-choice').disabled=postBootPending;}
+};
+$('verify-retry').onclick=async()=>{
+ if(busy||!postBootPending||!pkg)return;
+ busy=true;const btn=$('verify-retry');btn.disabled=true;btn.textContent='CHECKING MIDI PORTS…';
+ try{
+   await midi();
+   const back=await engine.waitFor(id=>!id.loader&&id.text===pkg.product,25000,{
+     allowReadOnlyFallback:true,pollMs:850
+   });
+   if(back){const identity=back.id.text;await back.link.close();engine.active=null;verifiedPostBoot(identity);}
+   else{
+     $('result-detail').textContent='The FM1 did not respond to the read-only identity check. If the FM1 screen shows RUPTURE SCRIPTURE __SCRIPTURE_VERSION__, the update may have succeeded despite Web MIDI reconnect issues. Unplug/reconnect USB if needed and check again. Do not reinstall solely because the browser cannot detect the port.';
+     log('Read-only reconnect retry finished without verified identity.');
+   }
+ }catch(e){log('Read-only reconnect retry: '+e.message);$('result-detail').textContent='The MIDI connection check failed: '+e.message+'. Verify RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ on the device screen; do not start a new firmware write solely for this.';}
+ finally{await engine?.cleanup();busy=false;btn.disabled=false;btn.textContent='CHECK FM1 CONNECTION AGAIN';$('firmware-choice').disabled=postBootPending;}
+};
+$('manual-confirm').onclick=()=>{
+ if(busy||!postBootPending||!transferComplete)return;
+ if(!confirm('Confirm that you can see RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ running on the physical FM1 screen?'))return;
+ stage('done',100,'100% · Firmware installed · Confirmed on FM1');
+ $('status').textContent='INSTALLATION COMPLETE · USER VERIFIED ON FM1';
+ outcome('manual','You confirmed that RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ is running on the FM1 itself. The OTA loader confirmed the firmware transfer, but the browser could not independently read the post-reboot MIDI identity.');
+ log('User confirmed running RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ on the physical FM1 after OTA WRITE acknowledgement.');
+};
+window.addEventListener('contextmenu',e=>e.preventDefault());window.addEventListener('selectstart',e=>e.preventDefault());
+load();
+</script></body></html>

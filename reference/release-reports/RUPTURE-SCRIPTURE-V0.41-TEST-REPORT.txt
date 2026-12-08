@@ -1,0 +1,18 @@
+RUPTURE SCRIPTURE V0.41 — PROJECT MANAGEMENT FIRST
+Software-tested engineering candidate; physical FM1 verification pending.
+
+Changes: native bringup SAVE navigation now enters the project library only, consuming the button edge. Both ordinary project-save pages and the unnamed sequence prerequisite share the same read-only browser entry. A subsequent slot action initiates naming, saving or overwrite confirmation. Name modal preserves its parent's previous screen on cancel/success. Phrase editing, existing sequence save flow, project rename and storage codec unchanged. Project header and help text updated. Existing protected routes (including BEND/SYS INFO) retained. No DSP or storage-format changes.
+
+Validation executed:
+- Native JieLi storage/updater/uac48 build and byte-identical repeat build.
+- 3168 combinations of ordinary project page, selected slot, fresh state and occupied state using extracted native SAVE/NAME routing blocks with instrumented storage/UI stubs; normal and ASan/UBSan passed. Includes held SAVE, cancellation, commit, rename, overwrite, sequence exception, protected state and simultaneous SAVE/SEL. This is a focused routing harness, not a physical panel or full native UI event loop test.
+- Existing V0.39 names test normal and ASan/UBSan: 11000 keyboard navigation cases, 24 save routes, 100000 editor events, real A/B catalog in flash emulation, active/inactive rename, exact project payload preservation, 8 interrupted renames and protected flash passed.
+- Dry CXS PCM reference SHA-256 e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08 verified.
+- WebInstaller: exact embedded bytes, package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection passed. OTA byte coverage tests passed.
+- Native OTA CHECK/staging simulation: CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015. Not a real flash install.
+- 143 intro frames checked.
+- App 542660 bytes, previous 542704 bytes, 38904 bytes free of 581564. Identity FM-1_2717, boot header and OTA loader unchanged. CORE2 remains disabled.
+- Firmware 610086 bytes, SHA-256 92535611f8c8dcc7c4807eeb1ea6194feca51a5cac7b452c2801404516ff4fe8.
+- App SHA-256 7b5537dec0bfc46e352ec48303c7ee191a0bb28cd55b816fd8117e7080b1d6e4.
+
+Limits: no physical FM1, real Web MIDI/browser install, hardware DMA or full historical suite tested. Existing saved sequence pages still use their sequence-specific SAVE action. Modal phrase/name SAVE applies the current editor. No speech quality changes claimed.

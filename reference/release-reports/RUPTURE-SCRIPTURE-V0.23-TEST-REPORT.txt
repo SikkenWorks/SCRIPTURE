@@ -1,0 +1,32 @@
+RUPTURE SCRIPTURE V0.23 — VOCAL PERFORMANCE
+Baseline V0.22. Two-step phrase deletion via REC in PHRASE BANK, cancelled by navigation/other bank controls. Deleting active stored phrase does not alter current text/script/audio; clears stored-slot identity. Failed recall leaves the previous active phrase intact. No new flash format or automatic flash write from deletion; explicit project save persists it. All eight phrase slots and sound presets retained. Existing SCR1/PHR1 codec unchanged. Frication shape calculation moved after final gain calculation and skipped only if both consonant gains are zero; noise PRNG and histories still advance. No extra persistent/runtime fields.
+Native pi32v2 build twice byte-identical; application 567008/581564 bytes, 14556 bytes free, +288 bytes vs V0.22. DSP pool 307672/344064 bytes, 36392 bytes free, unchanged. Native app audit passed. Firmware package validated against original protected boot header and OTA loader; unchanged. Identity FM-1_2717. No physical writes or hardware tests.
+PASS 9175040 int32 vocal samples exact SHA256 parity vs V0.22 (bd13d0fa01d09a57a72b9363da77c7ce35f5289b5e2dbf0229928c3a8e67c18d), all 8 profiles, 40 phonemes, 7 pitch ranges and dynamic settings. No independent timing or perceptual measurements. Voice timbre and dictionary intentionally unchanged.
+PASS 2304 deletion mask/slot cases, two confirmation edges, invalid/empty slots, unmodified other slots, empty recall, isolated project persistence, deletion of last phrase and complete empty bank. Test initially failed because test reloaded slot 0 before saving slot 1; corrected the test to explicitly select the intended project. Not a firmware storage failure.
+PASS six held-SING live recall/deletion scenarios: HUMAN, CXS FORMANT, hybrid with and without all eight FX. Active note birth and ADSR unchanged; held vowel and release retained. Tests call the same bank helpers as native input but are not a physical encoder/button test.
+PASS 48 native phrase UI states, inter-band empty rows, visual inspection of confirmation and deleted states. Full historical UI states not rechecked.
+PASS 65536 creak continuity checks, 2560 extreme dynamic vocal cases (5242880 samples), cached noise gains exact at control ticks. ASan/UBSan focused tests pass. PASS 78030 sparse navigation cases, exact eight phrase slots and edited timing, truncated extension rejection, global assignment 96 persistence, V0.9 fixture decoded and re-encoded byte-identically, 48216 legal step combinations, 256 lossless roundtrips, eight factory templates, flash A/B, five interrupted writes and foreign ownership safeguards. PASS dry CXS 516096 frames, golden SHA256 7998d5969da1731e2559da2dbd67c0dd2ed383d543b9f19bc7420dee44e9ee21. PASS ten native SING/legacy note scenarios, 143 intro frames. Full historical regression suite not rerun. No new CORE2 or WebInstaller.
+No measured net target CPU improvement, no proven DMA stability or OTA install. Vocal intelligibility remains unverified; this iteration prioritizes phrase management and lossless optimization rather than changing the voice sound. Backup and proven recovery route required before installing.
+PASS 65536 creak continuity checks, 2560 extreme dynamic vocal cases (5242880 samples), cached noise gains exact at control ticks
+PASS live phrase switching during held SING in HUMAN, CXS FORMANT and hybrid; ADSR/birth unchanged, legato and release retained
+PASS V0.9 fixture decoded and re-encoded byte-identically
+PASS eight phrase slots, compact extension, truncated rejection, 78030 sparse navigation cases, exact edited timing and SING settings preservation
+PASS new global PRESETS assignment 96 persisted
+PASS 2304 phrase deletion cases, confirmation, empty recall, isolated project persistence and empty bank
+PASS all 48216 legal step combinations
+PASS 256 full-field lossless roundtrips and eight factory templates
+PASS SCR1 eight independent preset roundtrip, capacity rejection, flash A/B, five interrupted writes, foreign ownership and protected ranges
+PASS V0.9 fixture decoded and re-encoded byte-identically
+PASS eight phrase slots, compact extension, truncated rejection, 78030 sparse navigation cases, exact edited timing and SING settings preservation
+PASS new global PRESETS assignment 96 persisted
+PASS 2304 phrase deletion cases, confirmation, empty recall, isolated project persistence and empty bank
+PASS all 48216 legal step combinations
+PASS 256 full-field lossless roundtrips and eight factory templates
+PASS SCR1 eight independent preset roundtrip, capacity rejection, flash A/B, five interrupted writes, foreign ownership and protected ranges
+/tmp/tmp.Q5447HrA8L/cxs.pcm: OK
+PASS 10 native SING/legacy note scenarios: phase, script, ADSR, pitch ramp, fallback, release, panic and compact preset roundtrip
+PASS 143 rendered frames; original logo and unmodified DOS frames preserved
+PASS six live phrase switch/delete SING scenarios in HUMAN, CXS FORMANT and hybrid, dry and eight FX; ADSR/birth unchanged, legato and release retained
+PASS 48 phrase bank UI states
+bd13d0fa01d09a57a72b9363da77c7ce35f5289b5e2dbf0229928c3a8e67c18d  /tmp/tmp.cMbeAD4Uul/parity.pcm
+/tmp/tmp.cMbeAD4Uul/parity.pcm: OK

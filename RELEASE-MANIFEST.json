@@ -1,0 +1,20 @@
+{
+  "version": "0.49",
+  "name": "RUPTURE SCRIPTURE",
+  "baseline": "RUPTURE V2.1.5 STABLE",
+  "firmware_file": "RUPTURE-SCRIPTURE-V0.49-TEST.fwsc",
+  "firmware_bytes": 610086,
+  "firmware_sha256": "f7585977a8463d9a2a6a3fe63ecef849e0801ded310ca0fe5c3cd81a732aca0d",
+  "app_bytes": 516596,
+  "app_sha256": "261084e88687cac250b00cb89641f019918efbedd8bfbceeb089b65c563616d8",
+  "app_headroom_bytes": 64968,
+  "reference_firmware_sha256": "f210ba3ca431995ea7919600ca3dcc3fe74858156b22d4e09ae369932ec8fae8",
+  "boot_header_unchanged": true,
+  "ota_loader_unchanged": true,
+  "storage_writes": true,
+  "ota_writes": true,
+  "cpu1_offload": false,
+  "hardware_verified": false,
+  "release_ready": false,
+  "identity": "FM-1_2717"
+}
