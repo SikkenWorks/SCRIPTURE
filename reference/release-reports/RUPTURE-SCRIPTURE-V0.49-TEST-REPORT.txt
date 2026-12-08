@@ -1,0 +1,51 @@
+RUPTURE SCRIPTURE V0.49 — HUMAN CONSONANT ENGINE & PHRASE QUICK SAVE
+Engineering candidate. CPU0 only. Physical hardware not tested.
+
+EDIT SAVE: 650 ms hold opens slot confirmation; separate release and press
+required to store. Short press applies on release. K1/PRESETS slot select;
+first empty slot preferred, otherwise current or slot 1. Occupied slot warns.
+HOME cancels confirmation without discarding the draft; holding HOME does
+not also exit the editor. Save commits validated text and phonemes to the
+existing per-project RAM bank; SAVE PROJECT persists through the existing
+journal. No storage format change. Invalid draft cannot overwrite a slot.
+
+DSP: ordinary connected non-singing human profiles at HUMANIZE > 0:
+within-word V-stop-V closure reductions up to 25% voiced and 12% unvoiced;
+S-P/T/K-vowel closure up to 20% shorter and residual burst floor up to 50%
+lower. Computation at phone start only, not a new sample loop. Phone total
+unchanged. No effect on SING, grouped, character, zero-humanize, word-start
+or silence-separated stop timing. No extra oscillators/resonators/buffers.
+
+PASS 4,608 focused stop scenarios compared with exact V0.48 header; 216
+eligible, 4,392 unchanged, identical phone totals, 14,732,928 bounded samples
+per version, candidate ASan/UBSan clean. First implementation unintentionally
+included SING because internal mode maps to PHRASE; fixed by !singing guard.
+PASS exact extracted native EDIT handler (host fixture, no real GPIO), short
+press, hold threshold, release, choose, confirm, replace, held HOME cancel,
+empty rejection, late release, time wrap, 2,304 slot choices.
+PASS six PCM parity routes: zero, zerox, grouped, dry, held, heldx, against
+exact V0.48 baseline. No claim for every possible phrase.
+PASS legacy V0.9 fixture, eight phrase slots, exact edited timing,
+78,030 sparse navigation cases, deletion and isolation, actual A/B project
+codec/flash emulation, interrupted writes/erase, foreign ownership guards,
+48,216 legal step combinations and 256 full-field roundtrips. Normal and
+ASan/UBSan. Old nine-field WORD ADSR fixture initially failed because it
+omitted the later SIBILANCE fields, which are canonicalized on load. Updated
+fixture to explicitly test all 16 fields; no changes to storage production code.
+PASS V0.47 regressions: 36 full-LINK joins; 348 legacy/pause restarts;
+1,728 voiced-fricative transitions, 521 samples worst recovery, zero
+unrecovered, 28,753,728 samples.
+PASS 256 preset reset/restore combinations, WORD settings preserved.
+PASS JieLi native build and app ABI/entry validation; 19 audited HAL/boot
+hashes. Package keeps protected boot header and OTA loader byte-identical
+to trusted RUPTURE V2.1.5 reference. Firmware identity FM-1_2717 unchanged.
+PASS exact WebInstaller embedded bytes, hash, identity, consent, simulated
+reconnect and tamper/missing-edition rejection; native OTA simulation.
+
+Native app 516,596 bytes (+692 vs 515,904), 64,968 bytes free (63.45 KiB).
+.bss +16 bytes, .pool and .data unchanged. No measured CPU/flash savings.
+The full targeted regression script hit its execution time limit after the
+V0.47 flow tests. Remaining prior animation and other later regressions not
+rerun in that invocation. No final repeat native build performed. Physical
+FM1 SAVE, DMA, audio, browser/MIDI install and speech intelligibility not
+validated. Back up projects and have a proven recovery route before use.

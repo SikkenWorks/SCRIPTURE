@@ -4,7 +4,7 @@
 #ifndef RUPTURE_SHAPE_H
 #define RUPTURE_SHAPE_H
 #include <stdint.h>
-static inline int32_t rupture_shape_clamp(int64_t x){
+static inline int32_t rupture_shape_clamp(int32_t x){
  return (int32_t)(x>32767?32767:x< -32767?-32767:x);
 }
 static inline int32_t rupture_shape_sample(int32_t *body_low,int32_t sample,
@@ -18,31 +18,32 @@ static inline int32_t rupture_shape_sample(int32_t *body_low,int32_t sample,
   * buffer is needed, and all products fit within signed 32 bits. */
  *body_low+=(sample-*body_low)/32;
  if(weight){
-  int32_t low=*body_low;
-  int32_t high=sample-low;
-  int32_t weighted=(low*(256+(int32_t)weight*2)+
-                    high*(256-(int32_t)weight))>>8;
+  /* Expand the original shelf algebraically; the unity term is an
+   * integer sample, so factoring it out preserves signed rounding. */
+  int32_t weighted=sample+(((3*(*body_low)-sample)*(int32_t)weight)>>8);
   sample=rupture_shape_clamp(weighted);
  }
  /* Original odd-order soft saturation / bite preserved. */
  if(bite){
-  int64_t x=sample;
-  int64_t reduced=(x*x)>>15;
-  sample=rupture_shape_clamp(x+((x*(32767-reduced)*bite)>>22));
+  /* Exact signed Q22 product without a 64-bit multiplication. The input
+   * is bounded to signed 16-bit by CXS and the WEIGHT clamp. Split the signed
+   * product at bit 16; the nonnegative remainder retains all rounding. */
+  int32_t x=sample;
+  int32_t reduced=(x*x)>>15;
+  int32_t p=x*(32767-reduced);
+  int32_t high=(p>>16)*(int32_t)bite;
+  uint32_t low=((uint32_t)p&65535u)*(uint32_t)bite;
+  sample=rupture_shape_clamp(x+((high+(int32_t)(low>>16))>>6));
  }
  if(punch){
   /* Persistent emphasis: never stop PUNCH after oscillator cycle eight.
    * 3/512 scale gives a strong but bounded colour at high knob settings. */
-  int32_t low=*body_low;
-  int32_t high=sample-low;
-  /* Independent high-band boost / low-band trim, not a volume knob. */
-  int32_t shaped=((low*(256-(int32_t)punch*2)) +
-                  (high*(256+(int32_t)punch)))>>8;
+  /* Exact single-product shelf, complementary to WEIGHT. */
+  int32_t shaped=sample+(((sample-3*(*body_low))*(int32_t)punch)>>8);
   sample=rupture_shape_clamp(shaped);
   if(cycles<8u){
-   uint32_t taper=8u-cycles;
-   sample=rupture_shape_clamp((int64_t)sample+
-          (((int64_t)sample*punch*taper)>>12));
+   int32_t taper=(int32_t)(8u-cycles);
+   sample=rupture_shape_clamp(sample+((sample*(int32_t)punch*taper)>>12));
   }
  }
  return sample;

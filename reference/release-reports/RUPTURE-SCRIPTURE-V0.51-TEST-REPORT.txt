@@ -1,0 +1,51 @@
+SCRIPTURE V0.51 — VOCAL ENGINE OPTIMIZATION
+Engineering candidate. CPU0 only. Physical hardware not tested.
+
+Exact changes versus V0.50: replace the wide BITE cubic product with signed
+32-bit decomposition (floor semantics unchanged for negative values).
+Factor WEIGHT/PUNCH shelf equations around the unity input; one variable
+product each rather than two; signed rounding is unchanged. PUNCH transient
+uses bounded signed 32-bit arithmetic. Native input and low-pass history are
+bounded to signed 16-bit. Fixed three-resonator processing with explicit
+weights replaces the generic index/branch loop. No coefficient, gain,
+control, envelope, timing, storage, voice, or default changes. No FX added.
+No claim of a measured physical CPU reduction. No new oscillators, filters,
+buffers, or state. Source-level reduction of hot-path work and actual native
+flash savings established; target cycle timing not measured.
+
+PASS 16,777,216 BITE input/knob cases (all signed 16-bit inputs x all uint8
+values); exact old 64-bit expression. PASS 2,000,000 combined WEIGHT/BITE/
+PUNCH and attack-cycle randomized cases including arbitrary bounded lowpass
+history, output AND lowpass state equal. ASan/UBSan enabled for candidate.
+PASS 1,152 voice scenarios, 37,748,736 samples per version, exact PCM cmp.
+All eight profiles, eight playback enum values, three humanize values, three
+CXS route values, two envelope/shape settings, dynamic pitch, key holds,
+release/retrigger, source changes and mid-playback HUMANIZE changes.
+PCM SHA256 for both: e745430cea67cebf37ff01162fd35aaa8bce52bdcabc4dec4bc4011d6c9fa781.
+PASS nine full native stereo PCM comparisons: normal, xnormal, grouped, dry,
+dryshape, held, heldx, multishape (eight profiles x three notes), xshape.
+Full route comparison total 7,404,544 stereo frames (14,809,088 samples),
+all byte-identical to exact V0.50 source and headers. No listening test needed
+for PCM parity; no claim of improved human intelligibility in this version.
+PASS actual native EDIT branch long/short SAVE, confirmation, overwrite,
+HOME cancel, empty rejection, time wrap and 2,304 slot choices.
+PASS native flash codec/storage test: independent syllable and sibilance
+settings, project names, payload preservation, 8 interrupted renames,
+subsequent save, tempo and protected flash; editor navigation and save tests.
+PASS exact WebInstaller payload/hash, consent, simulated reconnect, tamper
+rejection and missing edition rejection. Native OTA simulated 2,370 requests,
+commit, protected boot header unchanged, trusted staged loader, ota-FM-1_015.
+FM-1_2717 retained. Boot header and OTA body unchanged from V2.1.5 reference.
+PASS native JieLi build, ABI/entry audit, 19 upstream HAL/boot hashes,
+repeat build byte-identical. App 516,692 bytes (-288), free 64,872 bytes
+(63.3515625 KiB). All non-text section sizes unchanged (.data, .bss, .pool,
+UAC/CPU1 RAM, noinit, RAM text). No storage schema change.
+PASS README exact SHA-256 a29b06ca79c479d895dbdf9d07f6ef2a9033ce5e9d3c010193d25c25e7f06359
+matching user-uploaded README(6).md. No credit change. Only CHANGELOG updated.
+Cleanup: previous firmware moved out of release root, older reports archived
+in reference, generated build/cache files excluded; historical test fixtures,
+source, licenses and required assets retained.
+
+Only focused current regressions, not the full historical suite. Hardware
+DMA headroom, physical installation and live/studio reliability unverified.
+Use a tested recovery route and project backup before installation.

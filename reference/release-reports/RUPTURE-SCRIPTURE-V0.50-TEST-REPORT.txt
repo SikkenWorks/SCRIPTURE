@@ -1,0 +1,39 @@
+SCRIPTURE V0.50 — NATURAL VOCAL DYNAMICS
+Engineering candidate. CPU0 only. Physical hardware not tested.
+
+DSP: connected ordinary human-profile speech at HUMANIZE > 0. Existing
+smoothed stress state now uses a bounded accent relaxation over the final
+power-of-two window of the vowel (nominally up to its last quarter).
+At 100% HUMANIZE the final target is half of the previous static accent;
+never exceeds the old peak. Preserve HOLD, SING, grouped modes, character
+profiles and the original HUMANIZE=0 behavior. Both HUMAN and CXS FORMANT
+use the existing stress state. Internal breath contour uses smoothstep with
+slower onset for pauses >=2560 samples, and is blended by HUMANIZE. Existing
+SIL duration, edge silence, maximum gain and noise source retained. No new
+sample-rate processing stage or static state. Extra control-rate operations
+are not demonstrated to be a CPU saving. No storage format changes.
+
+PASS 2304 direct dynamics policy combinations and 384 full voice scenarios
+(8,448,000 samples per version). ASan/UBSan clean on candidate. 96 intended
+connected speech scenarios changed measured stress/breath metrics; 288
+other scenarios identical in those metrics. Peak breath stays bounded.
+PASS exact V0.49 header host comparison: zero, zerox, grouped, dry, held,
+heldx PCM identical on all six tested native-render scenarios.
+PASS V0.49 exact native EDIT handler tests including tap, 650 ms hold, release,
+slot select, confirm, replace, held HOME cancel, empty rejection and time wrap;
+2,304 slot choices. No storage/UI changes apart from version string.
+PASS exact installer payload, consent, simulated reconnect, tamper rejection.
+PASS native OTA simulation: 2370 requests, commit, boot header unchanged,
+trusted staged loader, OTA identity ota-FM-1_015. Identity FM-1_2717 retained.
+PASS native JieLi build, ABI/entry audit, 19 upstream HAL/boot hashes, repeat
+build app SHA-256 identical. Protected 16 KiB header and OTA body unchanged
+from trusted RUPTURE V2.1.5 reference. Native app 516980 bytes (+384), free
+64584 bytes (63.07 KiB). .data, .bss and .pool sizes unchanged.
+PASS root README exact SHA-256 a29b06ca79c479d895dbdf9d07f6ef2a9033ce5e9d3c010193d25c25e7f06359
+matching user-uploaded README(6).md; no changes, no credits changes.
+
+Only focused current tests run; not the complete historical regressions.
+Human intelligibility, audible improvement, real-time CPU budget/DMA,
+physical installation and hardware behavior still unverified. No measured
+CPU or net flash savings. Back up projects and use tested recovery before
+installing. The existing per-project phrase quick save remains unchanged.

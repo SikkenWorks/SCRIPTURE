@@ -1242,17 +1242,19 @@ static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;ru_clear();
   ru_footer("EDIT TEXT / HOME SCRIPT");return;
  }
  if(page==RU_PAGE_PLAY||page==RU_PAGE_SHAPE||page==RU_PAGE_LFO||page==RU_PAGE_ENV||page==RU_PAGE_GLIDE){
-  /* Shared 64x30 centered 1-bit art. No runtime scale, shake or extra buffer. */
+  /* Exact user 224x30 art at x=8; the stored black margins are implicit.
+   * Write each destination byte once, no scaling, decoding or new buffer. */
   uint16_t frame=v->mouth_frame<SCR_MOUTH_COUNT?v->mouth_frame:0u;
-  const uint8_t (*source)[SCR_MOUTH_BYTES]=scr_mouth_frames[scr_mouth_timeline[frame]];
+  const uint8_t (*source)[SCR_MOUTH_BYTES]=scr_mouth_frames[frame];
   for(unsigned y=0;y<SCR_MOUTH_HEIGHT;y++){
    uint8_t *out=&ru_bits[(RU_PANEL_Y+y)*(RU_W/8u)];
-   for(unsigned x=0;x<RU_W/8u;x++)out[x]=0u;
-   for(unsigned x=0;x<SCR_MOUTH_BYTES;x++)out[(RU_W-SCR_MOUTH_WIDTH)/16u+x]=source[y][x];
+   for(unsigned x=0;x<SCR_MOUTH_XBYTE;x++)out[x]=0u;
+   for(unsigned x=0;x<SCR_MOUTH_BYTES;x++)out[SCR_MOUTH_XBYTE+x]=source[y][x];
+   for(unsigned x=SCR_MOUTH_XBYTE+SCR_MOUTH_BYTES;x<RU_W/8u;x++)out[x]=0u;
   }
   if(page==RU_PAGE_GLIDE)ru_center("PORTAMENTO",120,82,1);
   ru_draw_knobs(v);
-  ru_footer(page==RU_PAGE_GLIDE?"OFF / LEGATO / ALWAYS":page==RU_PAGE_PLAY?"ALG VOICE / HOME SHAPE":page==RU_PAGE_SHAPE?"ALG VOICE / HOME VOICE":page==RU_PAGE_LFO?"LFO / PLAY TO ANIMATE":"ENV / PLAY TO ANIMATE");return;
+  ru_footer(page==RU_PAGE_GLIDE?"OFF / LEGATO / ALWAYS":page==RU_PAGE_PLAY?"ALG VOICE / HOME SHAPE":page==RU_PAGE_SHAPE?"ALG VOICE / HOME VOICE":page==RU_PAGE_LFO?"LFO / VOICE LIP SYNC":"ENV / VOICE LIP SYNC");return;
  }
  if(page==RU_PAGE_FOREIGN||page==RU_PAGE_FORMAT_CONFIRM){ru_center("FOREIGN DATA DETECTED",120,63,1);ru_center("FORMAT USER DATA?",120,91,1);ru_frame(18,133,98,42);ru_frame(124,133,98,42);ru_center("NO",66,150,2);ru_center("YES",173,150,2);ru_dither(v->format_yes?128:22,137,90,4,1);ru_footer("SEL CONFIRM   HOME BACK");return;}
  if(page==RU_PAGE_SAFE){
@@ -1319,7 +1321,7 @@ static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;ru_clear();
   ru_line(12,65,228,65);
   const char *const names[]={"FIRMWARE","IDENTITY","USB LINK","BATT BAND",
    "STORAGE","PROJECT SLOTS","DSP MAX","DMA LATE"};
-  const char *const vals[]={"V0.49","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
+  const char *const vals[]={"V0.52","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
    "",v->system_storage_ok?"READY":v->system_storage_empty?"EMPTY":"CHECK STORAGE",
    "","",""};
   for(int i=0;i<8;i++){

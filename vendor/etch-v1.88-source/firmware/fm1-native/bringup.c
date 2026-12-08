@@ -835,6 +835,7 @@ static char ru_manager_seq_names[8][13];
 static uint32_t ru_last_user_activity_ms=0u,ru_saver_last_frame_ms=0u;
 static uint8_t ru_saver_frame=0u,ru_saver_active=0u,ru_saver_reverse=0u;
 /* PLAY animation is display only; source bytes are stored once in ROM. */
+#include "scripture_mouth_runtime.h"
 static ScrMouthAnim ru_mouth_anim={0};
 static uint8_t ru_panel_last_page=255u;
 /* SUB 1 / SUB 2 fear-face animation: page-local, real held voice only. */
@@ -3388,7 +3389,7 @@ static void rupture_native_screen(void){
   if(ru_welcome.phase==RU_WELCOME_TOUR && ru_welcome.lesson<RU_TUTORIAL_COUNT){
    /* Preview original screens, but never enter their input handlers. */
    v.page=ru_tutorial_lessons[ru_welcome.lesson].page;
-   v.saver_active=0u;v.mouth_frame=23u;
+   v.saver_active=0u;v.mouth_frame=0u;
   }else v.page=RU_PAGE_WELCOME;
  }
  v.crt_enabled=ru_crt_enabled;
@@ -6980,14 +6981,11 @@ void fm1_cstart(void){
    if((ru_page==RU_PAGE_PLAY || ru_page==RU_PAGE_ENV || ru_page==RU_PAGE_LFO || ru_page==RU_PAGE_SHAPE || ru_page==RU_PAGE_GLIDE || ru_page==RU_PAGE_BEND) &&
       !ru_saver_active && !native_safe && !native_tripped && !native_updating){
     if(ru_page!=RU_PAGE_BEND){
-     uint8_t gates=0u;
-     for(uint32_t vi=0;vi<ETCH_NATIVE_VOICES;vi++){
-      if(native_audio.voice[vi].active && native_audio.voice[vi].held){gates=1u;break;}
-     }
-     ru_dam_changed=scr_mouth_update(&ru_mouth_anim,etch_ms,gates);
+     ru_dam_changed=muted?scr_mouth_reset(&ru_mouth_anim):
+      scr_mouth_update(&ru_mouth_anim,scr_mouth_sample(&native_audio,&native_controls));
      ru_panel_last_page=ru_page;
     }else{
-     scr_mouth_update(&ru_mouth_anim,etch_ms,0u);ru_panel_last_page=255u;
+     scr_mouth_reset(&ru_mouth_anim);ru_panel_last_page=255u;
      /* V1.88 prepacked 1-bit frame swap + gentle UI-only panel shake.
       * The close-up ship camera is stable (K3 S-CURVE). Shake only ticks
       * at 85ms while a bend is active; audio-first LCD budget still owns
@@ -7003,7 +7001,7 @@ void fm1_cstart(void){
     }
    }else{
     /* Hidden pages never advance the mouth or consume extra repaint budget. */
-    scr_mouth_update(&ru_mouth_anim,etch_ms,0u);ru_panel_last_page=255u;
+    scr_mouth_reset(&ru_mouth_anim);ru_panel_last_page=255u;
     ru_anim_dirty=0u;
    }
    /* Do not lose a sprite/shake change when a screen repaint is postponed.

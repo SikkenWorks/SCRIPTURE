@@ -1,42 +1,53 @@
 #!/usr/bin/env python3
-"""Compile user source PNG sequence into deduplicated native 1-bit mouth frames."""
-import io,json,sys,zipfile,hashlib
+"""Pack supplied 224x30 1-bit phonetic art, preserving every pixel.
+Only common direct transitions are embedded; no decoding or resize on FM1.
+"""
+import io,json,re,sys,zipfile,hashlib
 from pathlib import Path
-from PIL import Image,ImageChops
+from PIL import Image
 root=Path(__file__).resolve().parents[1]
 source=Path(sys.argv[1]) if len(sys.argv)>1 else root/'assets/scripture-mouth-source.zip'
-output=root/'vendor/etch-v1.88-source/firmware/fm1-native/scripture_mouth_frames.h'
-frames=[]; lookup={}; timeline=[]
+src=root/'vendor/etch-v1.88-source/firmware/fm1-native'
 with zipfile.ZipFile(source) as z:
-    meta=json.loads(z.read('animation.json'))
-    assert meta['fps']==30 and meta['width']==1920 and meta['height']==300
-    names=sorted(n for n in z.namelist() if n.startswith('frames/') and n.endswith('.png'))
-    assert len(names)==meta['frameCount']==622
-    for name in names:
-        im=Image.open(io.BytesIO(z.read(name))).convert('RGB')
-        # Fixed 8:1 crop/scale, no stretching. Retain all non-black mouth pixels.
-        im=im.crop((704,30,1216,270)).resize((64,30),Image.Resampling.NEAREST)
-        r,g,b=im.split(); bright=ImageChops.lighter(ImageChops.lighter(r,g),b)
-        # Preserve violet ASCII glyphs on the monochrome screen; no dithering.
-        packed=bright.point(lambda p:255 if p>32 else 0,'1').tobytes()
-        assert len(packed)==240
-        if packed not in lookup: lookup[packed]=len(frames);frames.append(packed)
-        timeline.append(lookup[packed])
-assert len(frames)<65536
-lines=['/* Generated from the supplied ASCII mouth animation. NEAREST, 1-bit, deduplicated. */','#ifndef SCRIPTURE_MOUTH_FRAMES_H','#define SCRIPTURE_MOUTH_FRAMES_H','#include <stdint.h>',f'#define SCR_MOUTH_COUNT {len(timeline)}u',f'#define SCR_MOUTH_UNIQUE {len(frames)}u','#define SCR_MOUTH_WIDTH 64u','#define SCR_MOUTH_HEIGHT 30u','#define SCR_MOUTH_BYTES 8u',f'static const uint16_t scr_mouth_timeline[SCR_MOUTH_COUNT]={{']
-for i in range(0,len(timeline),24):lines.append(' '+','.join(map(str,timeline[i:i+24]))+',')
-lines+=['};','static const uint8_t scr_mouth_frames[SCR_MOUTH_UNIQUE][SCR_MOUTH_HEIGHT][SCR_MOUTH_BYTES]={']
-for frame in frames:
+    m=json.loads(z.read('manifest.json')); assert (m['width'],m['height'],m['bit_depth'])==(224,30,1)
+    poses=m['pose_order']; assert len(poses)==16 and poses[0]=='REST'
+    # The entire source has black margins outside x=40..191. Crop storage
+    # only, restore exactly at display x=48..199 (8+40). No visual crop.
+    frames=[]; ids={}; paths=[]
+    def add(name):
+        im=Image.open(io.BytesIO(z.read(name))); assert im.mode=='1' and im.size==(224,30),name
+        assert not im.crop((0,0,40,30)).getbbox() and not im.crop((192,0,224,30)).getbbox(),name
+        raw=im.crop((40,0,192,30)).tobytes(); assert len(raw)==570
+        if raw not in ids: ids[raw]=len(frames);frames.append(raw);paths.append(name)
+        return ids[raw]
+    for i,p in enumerate(poses):assert add(f'VISEMES/{p}.png')==i
+    names=re.search(r'scripture_phone_names\[41\]=\{([^}]+)\}',(src/'scripture_phonemes.h').read_text()).group(1)
+    names=re.findall(r'"([A-Z]+)"',names);assert len(names)==41 and names[-2:]==['SIL','END']
+    aliases={'EE':'IY','OH':'OW','OO':'UW'}
+    phones=[]; partial=[]
+    for n in names[:-1]:
+        p=m['phonemes'][aliases.get(n,n)]['visemes'];a=poses.index(p[0]);b=poses.index(p[-1]);phones.append((a,b))
+        partial.append(add(f'TRANSITIONS/{p[0]}__{p[-1]}/frame_000.png') if a!=b else a)
+    # Common bidirectional vowel/consonant pairs, chosen by mouth classes.
+    # All other phonemes still use their exact target directly.
+    pairs=set()
+    core=['AA','AH','EH','IY','MBP','L','AO']
+    pairs.update((a,b) for a in core for b in core if a!=b)
+    pairs.update((a,b) for a in ['MBP','FV','TH','SH'] for b in ['AA','AH','IY','UW'] if a!=b)
+    pairs.update((b,a) for a in ['MBP','FV','TH','SH'] for b in ['AA','AH','IY','UW'] if a!=b)
+    pairs.update((poses[a],poses[b]) for a,b in phones if a!=b)
+    trans=[[0]*16 for _ in poses]
+    for a,b in sorted(pairs):trans[poses.index(a)][poses.index(b)]=add(f'TRANSITIONS/{a}__{b}/frame_001.png')
+    assert len(frames)<256
+lines=['/* Generated losslessly from user-supplied phonetic sprites. */','#ifndef SCRIPTURE_MOUTH_FRAMES_H','#define SCRIPTURE_MOUTH_FRAMES_H','#include <stdint.h>',f'#define SCR_MOUTH_COUNT {len(frames)}u','#define SCR_MOUTH_POSES 16u','#define SCR_MOUTH_WIDTH 224u','#define SCR_MOUTH_HEIGHT 30u','#define SCR_MOUTH_BYTES 19u','#define SCR_MOUTH_XBYTE 6u','static const uint8_t scr_mouth_phone[40][2]={']
+lines += [' {'+str(a)+','+str(b)+'}, /* '+n+' */' for n,(a,b) in zip(names,phones)]
+lines+=['};','static const uint8_t scr_mouth_partial[40]={'+','.join(map(str,partial))+'};','static const uint8_t scr_mouth_transition[16][16]={']
+lines+=[' {'+','.join(map(str,r))+'},' for r in trans]
+lines+=['};','static const uint8_t scr_mouth_frames[SCR_MOUTH_COUNT][SCR_MOUTH_HEIGHT][SCR_MOUTH_BYTES]={']
+for raw in frames:
     lines.append(' {')
-    for i in range(0,240,8): lines.append('  {'+','.join(f'0x{x:02x}' for x in frame[i:i+8])+'},')
+    for j in range(0,570,19):lines.append('  {'+','.join(f'0x{x:02x}' for x in raw[j:j+19])+'},')
     lines.append(' },')
-lines+=['};','#endif','']; output.write_text('\n'.join(lines))
-print(f'{len(timeline)} timeline frames; {len(frames)} unique; {len(frames)*240+len(timeline)*2} bytes; source SHA256 {hashlib.sha256(source.read_bytes()).hexdigest()}')
-if len(sys.argv)>2:
-    preview=Path(sys.argv[2]); preview.mkdir(exist_ok=True,parents=True)
-    ims=[]
-    for i in [0,8,23,38,77,111,200,300,400,500,600,621]:
-        panel=Image.new('1',(224,30)); panel.paste(Image.frombytes('1',(64,30),frames[timeline[i]]),(80,0)); ims.append(panel)
-    sheet=Image.new('1',(224,30*len(ims)))
-    for i,im in enumerate(ims):sheet.paste(im,(0,i*30))
-    sheet.resize((448,60*len(ims)),Image.Resampling.NEAREST).save(preview/'mouth-preview.png')
+lines+=['};','#endif',''];(src/'scripture_mouth_frames.h').write_text('\n'.join(lines))
+(root/'assets/scripture-mouth-map.json').write_text(json.dumps({'source_sha256':hashlib.sha256(source.read_bytes()).hexdigest(),'frames':paths,'phone_names':names[:-1],'phone_poses':phones,'partial':partial,'transitions':trans},indent=2)+'\n')
+print(f'{len(frames)} unique frames, {len(pairs)} direct transitions, {len(frames)*570+80+40+256} bytes total art/mapping')

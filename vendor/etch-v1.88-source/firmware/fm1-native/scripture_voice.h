@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: GPL-3.0-only
- * SCRIPTURE V0.49: fixed-point phonetic vocal-tract prototype. No samples,
+ * SCRIPTURE V0.51: fixed-point phonetic vocal-tract prototype. No samples,
  * heap, float, or transcendental functions in the audio path. 44.1 kHz.
  * 39 English phonetic targets, silence, eight voice profiles using four tract tables. Not a TTS engine.
  */
@@ -866,6 +866,39 @@ static inline int32_t scripture_human_air_window(uint32_t phase,uint8_t profile)
  uint32_t v=t<peak[profile]?(t*rise[profile])>>8:((255u-t)*fall[profile])>>8;
  return (int32_t)(v>127u?127u:v);
 }
+/* Spoken stress: sustain the accent early, then relax it in the final
+ * quarter of a vowel. The existing smoothed stress state drives both HUMAN
+ * and CXS FORMANT. No extra sample-rate state or gain above the legacy peak. */
+static inline int32_t scripture_spoken_stress(const ScriptureVoice *s,int32_t stress){
+ if(!stress||s->singing||s->profile>=SCRIPTURE_WHISPER||!s->personality.humanize||
+    s->hold_latched||s->word_hold||s->script_pos==s->hold_pos)return stress;
+ uint32_t span=s->script_total>>2;
+ uint8_t shift=span>=1024u?10u:span>=512u?9u:span>=256u?8u:7u;
+ uint32_t window=1u<<shift;
+ if(s->script_left>=window)return stress;
+ uint32_t fade=((window-s->script_left)<<8)>>shift;
+ /* At full HUMANIZE the final accent is half its original strength. */
+ return stress-(int32_t)(((uint32_t)stress*fade*(uint32_t)(s->humanize_q8>>8))/51200u);
+}
+/* An inhalation starts and ends inside an existing SIL; long pauses get a
+ * slower onset, without changing the pause duration or maximum breath gain. */
+static inline uint32_t scripture_pause_edge(const ScriptureVoice *s,uint32_t edge,uint32_t tail){
+ if(s->singing||s->profile>=SCRIPTURE_WHISPER||!s->personality.humanize){
+  if(tail<edge)edge=tail;return edge>512u?512u:edge;
+ }
+ uint32_t legacy=edge<tail?edge:tail;if(legacy>512u)legacy=512u;
+ if(s->script_total>=2560u)edge>>=1;
+ if(tail<edge)edge=tail;if(edge>512u)edge=512u;
+ /* Smoothstep in Q9, preserving endpoints; no per-sample calculation. */
+ uint32_t smooth=(edge*edge*(1536u-2u*edge)+(1u<<17))>>18;
+ /* Blend the new contour with the legacy one using HUMANIZE. */
+ return (uint32_t)((int32_t)legacy+((int32_t)smooth-(int32_t)legacy)*(s->humanize_q8>>8)/100);
+}
+static inline int32_t scripture_resonator(ScriptureVoice *s,unsigned j,int32_t excitation){
+ const ScriptureBand *c=&s->current[j];
+ int32_t y=scripture_clamp((s->render_a[j]*s->y1[j]-c->r*s->y2[j]+c->b*excitation)>>14,24000);
+ s->y2[j]=s->y1[j];s->y1[j]=y;return y;
+}
 static inline int32_t scripture_tick_source(ScriptureVoice *s,uint32_t inc,int32_t cxs){
  const uint8_t connected=scripture_connected(s->script_mode);
  const uint8_t human_source=connected&&s->profile<SCRIPTURE_WHISPER;
@@ -996,7 +1029,7 @@ static inline int32_t scripture_tick_source(ScriptureVoice *s,uint32_t inc,int32
   s->pause_breath_gain=0;
   if(s->pause_breath&&s->script_active&&s->phone_age>256u&&s->script_left>256u){
    uint32_t edge=s->phone_age-256u,tail=s->script_left-256u;
-   if(tail<edge)edge=tail;if(edge>512u)edge=512u;
+   edge=scripture_pause_edge(s,edge,tail);
    s->pause_breath_gain=(uint16_t)((edge*(uint32_t)(s->humanize_q8>>8)*(uint32_t)(12+(s->breath_q8>>9)))>>16);
   }
   if(connected&&s->word.settings.enabled&&s->phone<SCRIPTURE_SIL&&s->kind!=1u&&s->kind!=2u){
@@ -1037,6 +1070,7 @@ static inline int32_t scripture_tick_source(ScriptureVoice *s,uint32_t inc,int32
   /* Faster gain ramp at script end and deliberate pauses. */
   if(connected){
    int32_t stress=(s->script_active&&s->phone<15u)?(int32_t)s->stress*256:0;
+   if(human_source)stress=scripture_spoken_stress(s,stress);
    s->connected_stress_q8=(int16_t)scripture_tract_approach(s->connected_stress_q8,stress,5u);
   }
   int32_t gain_goal=s->target_gain_q8;
@@ -1175,15 +1209,13 @@ static inline int32_t scripture_tick_source(ScriptureVoice *s,uint32_t inc,int32
  }
  if(s->noise_shape_left)s->noise_shape_left--;
  int32_t x=scripture_clamp(((voiced*vg)>>8)+((frication*ng)>>8)+((asp_noise*aspiration)>>8)+((creak_noise*rough_air)>>8),20000);
- int32_t sum=0,excitation=x-s->x2;
- for(uint8_t j=0;j<3;j++){
-  ScriptureBand *c=&s->current[j];
-  /* Products/sum bounded below INT32_MAX. Symmetric saturation keeps state finite. */
-  int32_t y=scripture_clamp((s->render_a[j]*s->y1[j]-c->r*s->y2[j]+c->b*excitation)>>14,24000);
-  s->y2[j]=s->y1[j];s->y1[j]=y;
-  if(j==0)sum+=y;else if(j==1)sum+=(y*(64+(int32_t)brightness))>>7;
-  else sum+=(y*(16+(int32_t)brightness))>>8;
- }
+ int32_t excitation=x-s->x2;
+ /* Three fixed parallel resonators: eliminate the sample-rate loop index,
+  * branch and dynamic weighting selection. Same poles, order and rounding. */
+ int32_t y0=scripture_resonator(s,0u,excitation);
+ int32_t y1=scripture_resonator(s,1u,excitation);
+ int32_t y2=scripture_resonator(s,2u,excitation);
+ int32_t sum=y0+((y1*(64+brightness))>>7)+((y2*(16+brightness))>>8);
  s->x2=s->x1;s->x1=x;
  /* Nasal tract approximation: low oral energy, nasal murmur and a broad
   * cancellation of upper oral formants. Place remains defined by M/N/NG

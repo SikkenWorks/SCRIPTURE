@@ -1,3 +1,26 @@
+## V0.52 — Phonetic lip sync
+
+- Replace the old wall-clock mouth loop on PLAY, SOUND SHAPE, ENV, LFO and GLIDE with the supplied 224x30 1-bit phonetic sprites. All 39 English phones and REST mapped to 16 shared poses, five diphthong intermediate poses and 70 selected direct transitions. Exact black margins restored; no scaling, dithering or decoder on FM-1.
+- Read actual rendered phone, diphthong phase, script activity, voice envelope and vocal mix from the existing 25 ms foreground UI service. HOLD retains the current vowel; SIL, ended phrases, inactive voice and dry CXS return to REST. Hidden panels do not animate. No audio ISR, DSP, storage or OTA code changes.
+- 440 native strips pixel-identical to source, 98,304 actual engine state snapshots, nine stereo PCM routes identical with/without polling; ASan/UBSan UI, phrase save, storage, updater simulation and reproducible native build pass.
+- Native app 504,728 bytes, 76,836 bytes free; 11,964 bytes less than V0.51. All non-text section sizes identical. Physical LCD timing, DMA and perceptual lip sync require hardware testing. README unchanged.
+
+## V0.51 — Vocal engine optimization
+
+- Exact fixed-point rewrite of CXS BITE, WEIGHT and PUNCH; signed Q22 rounding and the attack transient are unchanged. No wide per-sample multiply required in the shaper.
+- Explicit three-formant resonator processing removes the generic loop index and gain selection; all poles and states preserved.
+- Native app is 288 bytes smaller (516,692 bytes, 64,872 bytes free); static RAM and DSP buffers unchanged.
+- Exact V0.50 baseline: 16,777,216 BITE input combinations, 2,000,000 combined shape cases, 37,748,736 voice samples and nine full native PCM routes matched. ASan/UBSan, phrase quick save, storage, OTA and repeat build passed.
+- No changes to speech timbre, articulation, project formats, controls, default settings or README. Host parity does not establish real-time FM1 CPU savings or physical stability.
+
+## V0.50 — Natural vocal dynamics
+
+- Spoken vowel stress relaxes near the end of the phone in connected human speech, scaled by HUMANIZE.
+- Internal pause inhalation uses a smoothstep contour, with a gentler onset on longer pauses. Existing pause timing and peak gain are preserved.
+- Preserve grouped modes, SING, HOLD accents, dry CXS, phrase quick save and project format.
+- Replace root README.md byte-for-byte with the user-supplied canonical README; changes only for authorized credit updates.
+- No new oscillators, resonators or static RAM.
+
 ## V0.49 — Human consonants and phrase quick save
 
 - EDIT long SAVE (650 ms) opens an explicit phrase bank confirmation; K1/PRESETS choose a slot, release then SAVE confirms, HOME returns to the unchanged draft. Short SAVE applies on release. Existing project persistence remains unchanged.
