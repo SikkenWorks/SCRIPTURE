@@ -1,10 +1,10 @@
 {
-  "app_sha256": "cff0f901fd95225e7e0ac89eedc93c7e2dbc80015b8408afb6dee1a27e537003",
+  "app_sha256": "079d5c631cd13c1517f0da86008c10861d0885e57f6c66e7dffd9c1be0a618b7",
   "storage_writes": true,
   "ota_writes": true,
   "readonly_hardware_test": false,
   "flash_read_only": false,
-  "version": "RUPTURE SCRIPTURE V0.53",
+  "version": "RUPTURE SCRIPTURE V0.55",
   "hardware_verified": false,
   "cpu1_ram_integrity_lab_enabled": false,
   "cpu1_shadow_fir_probe_enabled": false,

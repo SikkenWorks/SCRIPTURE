@@ -1,3 +1,16 @@
+## V0.55 — The Witness
+
+- Replace the active mouth animation on PLAY, SOUND SHAPE, ENV, LFO and GLIDE with all nine exact 224x30 1-bit Witness eye sprites. Remove old runtime mouth headers, source archive, generator and obsolete visual tests. The historical changelog and user-pinned README are retained.
+- Eyes follow existing foreground vocal-state snapshots; dry CXS, silence and completed phrases show the fixed neutral gaze. Breath and phoneme/closure state select eye expressions. No new audio processing, buffers or static RAM.
+- Replace the DOS intro verse with: “Let not thy soul wander into darkness, for the written word shall be thy lantern unto eternity.” Preserve SikkenWorks logo and BIOS/DOS sequence, typewriter presentation and original duration. Use wrapped bitmap lettering for the longer verse.
+- App 481,140 bytes, 100,424 bytes free; 21,468 bytes saved. Church saver, audio engine, storage and trusted OTA unchanged. README byte-identical. Full historical regression suite and physical FM1 timing not independently verified.
+
+## V0.54 — Phonetic mouth replacement
+
+- Replace all five mouth strips with Fonetisch.zip artwork, exact pixel deduplication (558 source frames, 99 distinct, 44 runtime poses).
+- Follow actual phoneme onset, stop closure/release and diphthong stage; neutral for silence and dry CXS. No standalone clip padding or trailing vowel playback.
+- Preserve audio engine, church screensaver, project data, OTA and README. App reduced by 31,896 bytes.
+
 ## V0.53 — Eerie Church screensaver
 
 - Replace the Dom Tower / Utrecht screensaver with the nine supplied 240x240 1-bit church frames, in original order, 180 ms each (1.62 s nominal loop).

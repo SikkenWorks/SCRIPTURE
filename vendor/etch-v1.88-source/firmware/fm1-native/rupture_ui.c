@@ -15,7 +15,7 @@
 #include "rupture_eq2_tables.h"
 #include "rupture_dam_sprites.h"
 #include "rupture_dam_anim.h"
-#include "scripture_mouth_anim.h"
+#include "scripture_witness_anim.h"
 #include "rupture_panel_sprites.h"
 #include "rupture_tunnel_sprites.h"
 
@@ -87,7 +87,7 @@
 #include "rupture_preset_assign.h"
 #include "rupture_tutorial.h"
 static const char *const ru_page_names[RU_PAGE_COUNT]={"PLAY","FILTER","ENVELOPE","LFO","WORD ADSR","REVERB","DELAY","CHORUS","OVERDRIVE","SEQUENCER","SEQ SLOTS","ARPEGGIATOR","SCALE GUIDE","KEYLOCK","PROJECTS","GLO","SETTINGS","HELP","UPDATE","FOREIGN DATA","FORMAT CONFIRM","SAFE MODE","NOTE MEMORY","MIDI","LOADING","MENU","CHANNEL EQ","SOUND SHAPE","NAME EDITOR","VOICE","SCRIPT","COMPRESSOR","BEND","CHARACTER","TILT EQ","OCTAVE FUZZ","SANDPAPER","AUDIO DIAGNOSTICS","STORAGE","PROJECTS","PROJECT ACTIONS","SEQUENCES","SEQ ACTIONS","WIPE ALL","OTHER","ABOUT","REPORT A BUG","SCREENSAVER","AUTO LOAD","WELCOME","SYSTEM INFO","GLIDE","FX LIBRARY","DISTORTION","WAH WAH"};
-typedef struct {uint8_t page,selected,project,seq_slot,root,mode,keylock,show_battery,usb_power;uint8_t boot_step;uint8_t dam_frame;uint16_t mouth_frame;uint8_t panel_frame;uint8_t panel_shake;uint8_t panel_hold_frame;uint8_t panel_hold_active;uint8_t glide_frame,glide_shake,sub_fear_frame,sub_fear_shake;uint8_t bend_frame,bend_target,bend_live,bend_shaped,bend_curve,bend_releasing,bend_shake_phase;int16_t battery;uint16_t k[4];uint16_t master;uint8_t seq_playing,seq_recording,seq_countin,seq_countin_beat,seq_countin_pulse;uint16_t seq_current_step,seq_playhead,seq_length,seq_grid_mask,seq_hold_mask;uint8_t seq_sustain;uint8_t seq_note_count,seq_first_note,seq_bpm,metronome_volume;uint8_t seq_status;uint8_t seq_present;uint8_t active_project,active_seq_slot;uint8_t project_status;uint8_t note_count;uint8_t format_yes;uint8_t help_page,help_scroll;uint8_t filter;uint8_t volume;uint8_t fx_on;uint8_t fx_selected;uint8_t eq_on,eq_bypassed;uint8_t eq_mode,eq_tab,eq_freq[4],eq_q[2],eq_gain_index[4],eq_curve[54];uint8_t sub_blend;uint8_t macro[4];uint8_t animate;uint8_t knob_visual[4];int8_t octave;uint16_t project_mask,seq_mask;char project_names[12][13],seq_names[8][13];char edit_name[13];uint8_t edit_cursor,edit_is_sequence,edit_key,edit_error,edit_rename,edit_slot;int8_t store_error;
+typedef struct {uint8_t page,selected,project,seq_slot,root,mode,keylock,show_battery,usb_power;uint8_t boot_step;uint8_t dam_frame;uint16_t witness_frame;uint8_t panel_frame;uint8_t panel_shake;uint8_t panel_hold_frame;uint8_t panel_hold_active;uint8_t glide_frame,glide_shake,sub_fear_frame,sub_fear_shake;uint8_t bend_frame,bend_target,bend_live,bend_shaped,bend_curve,bend_releasing,bend_shake_phase;int16_t battery;uint16_t k[4];uint16_t master;uint8_t seq_playing,seq_recording,seq_countin,seq_countin_beat,seq_countin_pulse;uint16_t seq_current_step,seq_playhead,seq_length,seq_grid_mask,seq_hold_mask;uint8_t seq_sustain;uint8_t seq_note_count,seq_first_note,seq_bpm,metronome_volume;uint8_t seq_status;uint8_t seq_present;uint8_t active_project,active_seq_slot;uint8_t project_status;uint8_t note_count;uint8_t format_yes;uint8_t help_page,help_scroll;uint8_t filter;uint8_t volume;uint8_t fx_on;uint8_t fx_selected;uint8_t eq_on,eq_bypassed;uint8_t eq_mode,eq_tab,eq_freq[4],eq_q[2],eq_gain_index[4],eq_curve[54];uint8_t sub_blend;uint8_t macro[4];uint8_t animate;uint8_t knob_visual[4];int8_t octave;uint16_t project_mask,seq_mask;char project_names[12][13],seq_names[8][13];char edit_name[13];uint8_t edit_cursor,edit_is_sequence,edit_key,edit_error,edit_rename,edit_slot;int8_t store_error;
  uint8_t audio_fault,settings_open,auto_save,auto_choice,boot_choice,saver_active,saver_frame,main_wave,saver_enabled,saver_delay_index,saver_options_selected;
  uint8_t crt_enabled,usb_audio_rate48,touch_target,touch_sensitivity,touch_live,touch_fault;
  uint8_t touch_engine,touch_field,touch_mode,touch_min,touch_max,touch_rate;
@@ -1123,17 +1123,17 @@ static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;if(v->saver
  if(page==RU_PAGE_PLAY||page==RU_PAGE_SHAPE||page==RU_PAGE_LFO||page==RU_PAGE_ENV||page==RU_PAGE_GLIDE){
   /* Exact user 224x30 art at x=8; the stored black margins are implicit.
    * Write each destination byte once, no scaling, decoding or new buffer. */
-  uint16_t frame=v->mouth_frame<SCR_MOUTH_COUNT?v->mouth_frame:0u;
-  const uint8_t (*source)[SCR_MOUTH_BYTES]=scr_mouth_frames[frame];
-  for(unsigned y=0;y<SCR_MOUTH_HEIGHT;y++){
+  uint16_t frame=v->witness_frame<SCR_WITNESS_COUNT?v->witness_frame:0u;
+  const uint8_t (*source)[SCR_WITNESS_BYTES]=scr_witness_frames[frame];
+  for(unsigned y=0;y<SCR_WITNESS_HEIGHT;y++){
    uint8_t *out=&ru_bits[(RU_PANEL_Y+y)*(RU_W/8u)];
-   for(unsigned x=0;x<SCR_MOUTH_XBYTE;x++)out[x]=0u;
-   for(unsigned x=0;x<SCR_MOUTH_BYTES;x++)out[SCR_MOUTH_XBYTE+x]=source[y][x];
-   for(unsigned x=SCR_MOUTH_XBYTE+SCR_MOUTH_BYTES;x<RU_W/8u;x++)out[x]=0u;
+   for(unsigned x=0;x<SCR_WITNESS_XBYTE;x++)out[x]=0u;
+   for(unsigned x=0;x<SCR_WITNESS_BYTES;x++)out[SCR_WITNESS_XBYTE+x]=source[y][x];
+   for(unsigned x=SCR_WITNESS_XBYTE+SCR_WITNESS_BYTES;x<RU_W/8u;x++)out[x]=0u;
   }
   if(page==RU_PAGE_GLIDE)ru_center("PORTAMENTO",120,82,1);
   ru_draw_knobs(v);
-  ru_footer(page==RU_PAGE_GLIDE?"OFF / LEGATO / ALWAYS":page==RU_PAGE_PLAY?"ALG VOICE / HOME SHAPE":page==RU_PAGE_SHAPE?"ALG VOICE / HOME VOICE":page==RU_PAGE_LFO?"LFO / VOICE LIP SYNC":"ENV / VOICE LIP SYNC");return;
+  ru_footer(page==RU_PAGE_GLIDE?"OFF / LEGATO / ALWAYS":page==RU_PAGE_PLAY?"ALG VOICE / HOME SHAPE":page==RU_PAGE_SHAPE?"ALG VOICE / HOME VOICE":page==RU_PAGE_LFO?"LFO / VOICE / WITNESS":"ENV / VOICE / WITNESS");return;
  }
  if(page==RU_PAGE_FOREIGN||page==RU_PAGE_FORMAT_CONFIRM){ru_center("FOREIGN DATA DETECTED",120,63,1);ru_center("FORMAT USER DATA?",120,91,1);ru_frame(18,133,98,42);ru_frame(124,133,98,42);ru_center("NO",66,150,2);ru_center("YES",173,150,2);ru_dither(v->format_yes?128:22,137,90,4,1);ru_footer("SEL CONFIRM   HOME BACK");return;}
  if(page==RU_PAGE_SAFE){
@@ -1200,7 +1200,7 @@ static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;if(v->saver
   ru_line(12,65,228,65);
   const char *const names[]={"FIRMWARE","IDENTITY","USB LINK","BATT BAND",
    "STORAGE","PROJECT SLOTS","DSP MAX","DMA LATE"};
-  const char *const vals[]={"V0.53","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
+  const char *const vals[]={"V0.55","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
    "",v->system_storage_ok?"READY":v->system_storage_empty?"EMPTY":"CHECK STORAGE",
    "","",""};
   for(int i=0;i<8;i++){

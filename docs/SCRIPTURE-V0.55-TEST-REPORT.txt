@@ -1,0 +1,28 @@
+SCRIPTURE V0.55 — THE WITNESS
+Baseline: V0.54. Native build succeeded. Application 481140 bytes vs 502608: 21468 bytes saved, 100424 bytes headroom (98.07 KiB). All non-text ELF section sizes unchanged. No audio DSP source changes, no additional sample operations or audio buffers. Five foreground visual panels use nine original 224x30 1-bit images (5940 packed bytes; implicit black margins). A static phoneme-to-expression table drives the eyes; mappings are artistic choices, not phonetic mouth shapes. Brief breathing/closure and diphthong states may change gaze, HOLD retains its pose except transient breath state. Dry CXS/silence/finished script reset to neutral. LCD timing and physical DMA load not measured. Current mouth art, source archive, generator, preview GIF and obsolete visual tests removed; old changelog and fixed README preserved. Historical archived releases remain reference material. New mixed-case verse is embedded in the DOS intro, with wrapped pixel lettering and original 143-frame length. Original logo and first 24 mono frames preserved. User reports testing prior releases on their own FM1; this build has not been physically tested here. Full historical regression suite not rerun.
+
+Current native regression results:
+PASS 9 exact native frames, all normal pages, wrap/skip/25ms-clock tests
+PASS all 518400 source pixels exactly identical to native renderer
+PASS 143 rendered frames; original logo and initial BIOS frames preserved
+audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 45 native rendered frames; 98304 real-engine UI snapshots; audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 45 exact native Witness strips, 302400 pixels
+PASS normal 2115584 PCM bytes
+PASS xnormal 2115584 PCM bytes
+PASS grouped 2115584 PCM bytes
+PASS dry 2115584 PCM bytes
+PASS dryshape 2115584 PCM bytes
+PASS held 2115584 PCM bytes
+PASS heldx 2115584 PCM bytes
+PASS multishape 12693504 PCM bytes
+PASS xshape 2115584 PCM bytes
+PASS exact native EDIT branch: tap apply, 650ms hold, release, choose, confirm, replace, HOME held/cancel, empty rejection, late release, time wrap, 2304 slot choices
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS independent syllable and sibilance settings survive actual global/preset flash codec and rename
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+PASS exact embedded bytes, real package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+README.md: OK
+
+PASS installer context menu/text selection policy applied; installer regression rerun.

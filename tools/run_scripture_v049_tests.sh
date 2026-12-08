@@ -39,8 +39,6 @@ cc -std=c11 -O2 -DRUPTURE_BUILD=1 -DSIB_OVERRIDE -I"$src" tests/render_scripture
 "$work/ab" dry > "$work/dry.pcm"
 printf '%s  %s\n' e28c1b5d425d9a8a3cf6da70d34c1b07593b7244b9e15f6ec53f1360bd487a08 "$work/dry.pcm" | sha256sum -c -
 python tests/test_scripture_v044_defaults.py
-cc -std=c11 -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -I"$src" tests/test_scripture_v044_mouth.c -lm -o "$work/mouth"
-"$work/mouth"
 node tests/test_scripture_installer_v049.js
 node tests/test_v258_ota_progress_runtime.js
 python tools/check_scripture_intro.py

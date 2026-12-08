@@ -1,17 +1,17 @@
-/* SPDX-License-Identifier: GPL-3.0-only. V0.52 full-path PCM parity with optional foreground lip sync; native PCM, no post effects. */
+/* SPDX-License-Identifier: GPL-3.0-only. V0.52 full-path PCM parity with optional foreground Witness; native PCM, no post effects. */
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
 #include "audio_core.h"
 #include "scripture_text.h"
-#include "scripture_mouth_runtime.h"
+#include "scripture_witness_runtime.h"
 #ifdef SCR_UI_POLL
-static ScrMouthAnim mouth;
+static ScrWitnessAnim witness;
 #endif
 static struct etch_native_audio a; static struct etch_native_controls c; static int16_t pcm[256];
 static void block(void){etch_native_render_stereo(&a,&c,0,pcm,128);
 #ifdef SCR_UI_POLL
- scr_mouth_update(&mouth,scr_mouth_sample(&a,&c));
+ scr_witness_update(&witness,scr_witness_sample(&a,&c));
 #endif
  assert(fwrite(pcm,sizeof pcm,1,stdout)==1);}
 int main(int argc,char **argv){

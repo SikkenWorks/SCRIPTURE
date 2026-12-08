@@ -7,11 +7,6 @@ cc -O1 -g -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -no-pi
 "$work/saver" "$work/saver.bin"
 python3 tests/check_scripture_v053_pixels.py "$work/saver.bin"
 files=""; for f in audio_core native_fx native_cxs_q15 wave_editor native_performance native_wave_fx; do files="$files $src/$f.c"; done
-cc -O2 -std=c11 -DRUPTURE_BUILD=1 -I"$src" tests/test_scripture_v052_mouth.c $files -lm -o "$work/mouth"
-"$work/mouth" "$work/frames.bin"
-python3 tests/check_scripture_v052_pixels.py "$work/frames.bin"
-cc -O1 -g -std=c11 -fsanitize=address,undefined -fno-sanitize-recover=all -no-pie -I"$src" tests/test_scripture_v052_mouth_ui.c -lm -o "$work/ui"
-"$work/ui"
 cc -O2 -std=c11 -DRUPTURE_BUILD=1 -I"$src" tests/render_scripture_v052_parity.c $files "$src/rupture_eq2.c" -lm -o "$work/old"
 cc -O2 -std=c11 -DRUPTURE_BUILD=1 -DSCR_UI_POLL -I"$src" tests/render_scripture_v052_parity.c $files "$src/rupture_eq2.c" -lm -o "$work/new"
 for route in normal xnormal grouped dry dryshape held heldx multishape xshape; do

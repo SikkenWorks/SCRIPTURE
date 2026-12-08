@@ -835,8 +835,8 @@ static char ru_manager_seq_names[8][13];
 static uint32_t ru_last_user_activity_ms=0u,ru_saver_last_frame_ms=0u;
 static uint8_t ru_saver_frame=0u,ru_saver_active=0u;
 /* PLAY animation is display only; source bytes are stored once in ROM. */
-#include "scripture_mouth_runtime.h"
-static ScrMouthAnim ru_mouth_anim={0};
+#include "scripture_witness_runtime.h"
+static ScrWitnessAnim ru_witness_anim={0};
 static uint8_t ru_panel_last_page=255u;
 /* SUB 1 / SUB 2 fear-face animation: page-local, real held voice only. */
 static uint8_t ru_sub_fear_frame=0u,ru_sub_fear_active=0u,ru_sub_fear_shake=0u;
@@ -3376,7 +3376,7 @@ static void rupture_native_screen(void){
  else if(native_storage_boot.phase==ETCH_STORAGE_PROMPT_CHOOSE || native_storage_boot.phase==ETCH_STORAGE_PROMPT_CONFIRM)v.page=native_storage_boot.phase==ETCH_STORAGE_PROMPT_CHOOSE?RU_PAGE_FOREIGN:RU_PAGE_FORMAT_CONFIRM;
  v.format_yes=native_storage_boot.yes;
  v.show_battery=1;v.battery=ru_battery_percent;v.usb_power=(uint8_t)(usb.config!=0u&&!usb.suspended);v.fx_selected=ru_fx_selected;
- v.saver_active=ru_saver_active;v.saver_frame=ru_saver_frame;v.main_wave=ru_main_wave;v.mouth_frame=ru_mouth_anim.frame;v.sub_fear_frame=ru_sub_fear_frame;v.sub_fear_shake=ru_sub_fear_shake;v.bend_live=ru_bend_live;v.bend_target=ru_bend_target;v.bend_curve=ru_bend_curve;v.bend_shaped=ru_bend_curve_percent(ru_bend_curve,ru_bend_live);v.bend_frame=ru_bend_frame_from_live();v.bend_shake_phase=(uint8_t)((etch_ms/85u)&3u);v.bend_releasing=(uint8_t)(ru_bend_live && (uint32_t)(etch_ms-ru_bend_last_turn_ms)>=75u);
+ v.saver_active=ru_saver_active;v.saver_frame=ru_saver_frame;v.main_wave=ru_main_wave;v.witness_frame=ru_witness_anim.frame;v.sub_fear_frame=ru_sub_fear_frame;v.sub_fear_shake=ru_sub_fear_shake;v.bend_live=ru_bend_live;v.bend_target=ru_bend_target;v.bend_curve=ru_bend_curve;v.bend_shaped=ru_bend_curve_percent(ru_bend_curve,ru_bend_live);v.bend_frame=ru_bend_frame_from_live();v.bend_shake_phase=(uint8_t)((etch_ms/85u)&3u);v.bend_releasing=(uint8_t)(ru_bend_live && (uint32_t)(etch_ms-ru_bend_last_turn_ms)>=75u);
  v.welcome_phase=ru_welcome.phase;v.welcome_choice=ru_welcome.choice;
  v.welcome_lesson=ru_welcome.lesson;v.welcome_overlay=ru_welcome.overlay;
  v.welcome_crt=ru_welcome.crt;v.welcome_status=ru_welcome.status;
@@ -3388,7 +3388,7 @@ static void rupture_native_screen(void){
   if(ru_welcome.phase==RU_WELCOME_TOUR && ru_welcome.lesson<RU_TUTORIAL_COUNT){
    /* Preview original screens, but never enter their input handlers. */
    v.page=ru_tutorial_lessons[ru_welcome.lesson].page;
-   v.saver_active=0u;v.mouth_frame=0u;
+   v.saver_active=0u;v.witness_frame=0u;
   }else v.page=RU_PAGE_WELCOME;
  }
  v.crt_enabled=ru_crt_enabled;
@@ -6977,11 +6977,11 @@ void fm1_cstart(void){
    if((ru_page==RU_PAGE_PLAY || ru_page==RU_PAGE_ENV || ru_page==RU_PAGE_LFO || ru_page==RU_PAGE_SHAPE || ru_page==RU_PAGE_GLIDE || ru_page==RU_PAGE_BEND) &&
       !ru_saver_active && !native_safe && !native_tripped && !native_updating){
     if(ru_page!=RU_PAGE_BEND){
-     ru_dam_changed=muted?scr_mouth_reset(&ru_mouth_anim):
-      scr_mouth_update(&ru_mouth_anim,scr_mouth_sample(&native_audio,&native_controls));
+     ru_dam_changed=muted?scr_witness_reset(&ru_witness_anim):
+      scr_witness_update(&ru_witness_anim,scr_witness_sample(&native_audio,&native_controls));
      ru_panel_last_page=ru_page;
     }else{
-     scr_mouth_reset(&ru_mouth_anim);ru_panel_last_page=255u;
+     scr_witness_reset(&ru_witness_anim);ru_panel_last_page=255u;
      /* V1.88 prepacked 1-bit frame swap + gentle UI-only panel shake.
       * The close-up ship camera is stable (K3 S-CURVE). Shake only ticks
       * at 85ms while a bend is active; audio-first LCD budget still owns
@@ -6996,8 +6996,8 @@ void fm1_cstart(void){
      ru_bend_last_visual_shake=phase;
     }
    }else{
-    /* Hidden pages never advance the mouth or consume extra repaint budget. */
-    scr_mouth_reset(&ru_mouth_anim);ru_panel_last_page=255u;
+    /* Hidden pages never advance the eyes or consume extra repaint budget. */
+    scr_witness_reset(&ru_witness_anim);ru_panel_last_page=255u;
     ru_anim_dirty=0u;
    }
    /* Do not lose a sprite/shake change when a screen repaint is postponed.
