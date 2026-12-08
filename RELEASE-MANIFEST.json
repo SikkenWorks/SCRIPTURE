@@ -1,13 +1,13 @@
 {
-  "version": "0.52",
+  "version": "0.53",
   "name": "RUPTURE SCRIPTURE",
   "baseline": "RUPTURE V2.1.5 STABLE",
-  "firmware_file": "RUPTURE-SCRIPTURE-V0.52-TEST.fwsc",
+  "firmware_file": "RUPTURE-SCRIPTURE-V0.53.fwsc",
   "firmware_bytes": 610086,
-  "firmware_sha256": "a238a69c3a0a120d6a9bf12f9088033fa923124afc849ae99e7b04ce0835c0f9",
-  "app_bytes": 504728,
-  "app_sha256": "454c8dc88b906245b6c1dec19bb0295a874a5ac51b2bfd26e70939d35b52a6ba",
-  "app_headroom_bytes": 76836,
+  "firmware_sha256": "d92ecc68eb213dd5d46508d377050369ce5c8266241c1c85c69a610e9b1263ea",
+  "app_bytes": 534504,
+  "app_sha256": "cff0f901fd95225e7e0ac89eedc93c7e2dbc80015b8408afb6dee1a27e537003",
+  "app_headroom_bytes": 47060,
   "reference_firmware_sha256": "f210ba3ca431995ea7919600ca3dcc3fe74858156b22d4e09ae369932ec8fae8",
   "boot_header_unchanged": true,
   "ota_loader_unchanged": true,
@@ -16,5 +16,7 @@
   "cpu1_offload": false,
   "hardware_verified": false,
   "release_ready": false,
-  "identity": "FM-1_2717"
+  "identity": "FM-1_2717",
+  "installer_revision": "2",
+  "hardware_testing_user_report": "User reports testing every iteration on their own FM-1 hardware; no independent physical validation performed here."
 }

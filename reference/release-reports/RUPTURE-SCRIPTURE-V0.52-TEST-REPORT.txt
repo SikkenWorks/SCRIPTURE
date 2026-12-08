@@ -1,0 +1,58 @@
+SCRIPTURE V0.52 — PHONETIC LIP SYNC
+Engineering candidate. CPU0 only. Physical hardware not tested.
+
+V0.51 baseline. Replaced only the native mouth animation on PLAY, SOUND
+SHAPE, ENV, LFO and GLIDE; welcome preview uses neutral REST. BEND and other
+unrelated animation art are unchanged. Source ZIP is the exact user-provided
+SCRIPTURE-PHONETIC-SPRITES-224x30-1BIT.zip, included as assets/scripture-mouth-source.zip.
+Generator reads the actual 40-entry firmware phone order and the supplied
+manifest, maps EE->IY, OH->OW, OO->UW, and maps all 39 speech phones plus SIL.
+16 exact target poses, five partial diphthong poses and 70 selected direct
+transitions (88 distinct packed images after deduplication). Optional
+transitions not selected are direct pose changes, not neutral loops.
+No runtime scale, interpolation, image decode, new audio buffer or oscillator.
+Only already-black margins are omitted in storage, restored at exact original
+pixel coordinates. 50,536 bytes including mapping tables before linker alignment.
+
+Foreground only: existing 25ms UI service samples actual native mono voice,
+rendered phoneme, diphthong state, script activity and active route. The state
+is read-only. Dry CXS (zero effective HUMAN and CXS FORMANT) immediately
+selects REST on the next service tick; explicit SIL and ended or inactive
+phrases likewise. HOLD displays the held vowel. SING/FINISH follows the real
+engine rather than physical key state. Short intermediate poses may be skipped
+if the display is late; no queued stale animation. Existing audio-pressure LCD
+budget and band-based display transfer are preserved. No new ISR hooks or
+interrupt masking. Panel rows write 900 destination bytes once rather than
+clearing 900 and copying another 240. This is not a measured physical CPU
+or DMA performance guarantee. A 25ms polling interval cannot guarantee that
+all sub-25ms phones are displayed; display throttling can skip further poses.
+
+PASS 440 native frame strips across five pages, pixel-for-pixel identical to
+original 224x30 PNGs, not merely compared to generated C data.
+PASS 98,304 state snapshots from the actual host native stereo engine across
+all eight modes, eight voice profiles, four routes (dry, HUMAN, CXS FORMANT,
+hybrid), note-on/off and live route changes. 38,184 audible snapshots,
+26,136 SIL snapshots, 27,840 dry snapshots, 5,928 HOLD snapshots,
+3,258 diphthong snapshots, 24,768 completed-script snapshots. Categories
+can overlap. UI polling did not mutate the engine state. ASan/UBSan UI passed.
+PASS nine full native stereo PCM routes with/without lip sync polling:
+7,404,544 stereo frames, 14,809,088 individual PCM samples, byte-identical.
+DSP source unchanged (audio_core.c, scripture_voice.h, native_cxs_q15.c).
+PASS exact native EDIT long/short SAVE, confirmation, overwrite and cancel;
+2,304 phrase slot choices, actual project codec and interrupted rename tests.
+PASS exact installer payload/hash, mock reconnect, tamper rejection.
+PASS native OTA simulation: 2,370 requests, commit, protected header intact,
+trusted staged loader, ota-FM-1_015. FM-1_2717 identity unchanged.
+PASS native JieLi build, ABI/entry audit, 19 upstream HAL/boot hashes, repeat
+build byte-identical. App 504,728 bytes (-11,964 versus V0.51), free 76,836
+bytes (75.03515625 KiB). All non-text section sizes identical, including
+RAM text, .bss, .data, .pool, UAC, CPU1 RAM and noinit. No new DSP state.
+PASS README exact SHA-256 a29b06ca79c479d895dbdf9d07f6ef2a9033ce5e9d3c010193d25c25e7f06359.
+Only CHANGELOG updated. Old wall-clock mouth tests retained in reference/legacy-tests;
+compatibility wrappers now exercise new renderer. Old mouth source replaced.
+Historical reports archived; generated build/cache files removed.
+
+Limitations: no physical FM1 installation, LCD timing, lip-sync latency,
+DMA headroom or live/studio reliability verification. No voice intelligibility
+changes in this UI-focused iteration. Full historical regression suite not rerun.
+Back up projects and use tested recovery before flashing.

@@ -833,7 +833,7 @@ static uint8_t ru_manager_confirmation=0u,ru_manager_status=0u,ru_manager_seq_ma
 static uint8_t ru_manager_name=0u,ru_about_scroll=0u;
 static char ru_manager_seq_names[8][13];
 static uint32_t ru_last_user_activity_ms=0u,ru_saver_last_frame_ms=0u;
-static uint8_t ru_saver_frame=0u,ru_saver_active=0u,ru_saver_reverse=0u;
+static uint8_t ru_saver_frame=0u,ru_saver_active=0u;
 /* PLAY animation is display only; source bytes are stored once in ROM. */
 #include "scripture_mouth_runtime.h"
 static ScrMouthAnim ru_mouth_anim={0};
@@ -842,7 +842,6 @@ static uint8_t ru_panel_last_page=255u;
 static uint8_t ru_sub_fear_frame=0u,ru_sub_fear_active=0u,ru_sub_fear_shake=0u;
 static uint32_t ru_sub_fear_last_tick_ms=0u;
 
-static uint32_t ru_saver_hold_until_ms=0u;
 static uint32_t ru_global_gain_changed_ms=0u,ru_global_gain_attempt_ms=0u;
 static uint8_t rupture_glo_screen,rupture_glo_selected,rupture_help_page;
 static uint8_t ru_page=RU_PAGE_PLAY,ru_prev=RU_PAGE_PLAY,ru_menu=0,ru_focus=0,ru_seq_slot=1;
@@ -3728,7 +3727,7 @@ static void rupture_native_screen(void){
   ru_visual_q8[i]=(int16_t)cur;
   v.knob_visual[i]=(uint8_t)((cur+128)/256);
  }
- ru_crt_active=(uint8_t)(v.crt_enabled&&v.page!=RU_PAGE_BUG_REPORT);ru_render(&v);ru_commit();first_frame=0;
+ ru_crt_active=(uint8_t)(v.crt_enabled&&!v.saver_active&&v.page!=RU_PAGE_BUG_REPORT);ru_render(&v);ru_commit();first_frame=0;
 }
 #endif
 static void screen_render(void){
@@ -6889,13 +6888,10 @@ void fm1_cstart(void){
        native_updating||native_safe||native_tripped||native_storage_boot.phase);
     if(active||!ru_last_user_activity_ms){
      ru_last_user_activity_ms=etch_ms?etch_ms:1u;
-     if(ru_saver_active){ru_saver_active=0u;ru_saver_frame=0u;ru_saver_reverse=0u;ru_saver_hold_until_ms=0u;first_frame=1u;}
+     if(ru_saver_active){ru_saver_active=0u;ru_saver_frame=0u;first_frame=1u;}
     }else if(ru_screensaver_enabled&&(uint32_t)(etch_ms-ru_last_user_activity_ms)>=(uint32_t)ru_saver_delay_seconds[ru_saver_delay_index]*1000u){
-     if(!ru_saver_active){ru_saver_active=1u;ru_saver_frame=0u;ru_saver_reverse=0u;ru_saver_hold_until_ms=0u;ru_saver_last_frame_ms=etch_ms;first_frame=1u;}
-     else if((uint32_t)(etch_ms-ru_saver_last_frame_ms)>=150u){
-      ru_saver_last_frame_ms=etch_ms;
-      if(ru_saver_step(&ru_saver_frame,&ru_saver_reverse,&ru_saver_hold_until_ms,etch_ms))first_frame=1u;
-     }
+     if(!ru_saver_active){ru_saver_active=1u;ru_saver_frame=0u;ru_saver_last_frame_ms=etch_ms;first_frame=1u;}
+     else if(ru_saver_step(&ru_saver_frame,&ru_saver_last_frame_ms,etch_ms))first_frame=1u;
     }
    }
    if(ru_phrase_open&&preset&&ru_phrase_notice==4){ru_phrase_notice=0;first_frame=1u;}

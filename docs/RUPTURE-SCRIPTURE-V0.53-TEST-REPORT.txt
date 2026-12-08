@@ -1,0 +1,32 @@
+SCRIPTURE V0.53 — EERIE CHURCH SCREENSAVER
+Baseline: V0.52 WebInstaller R2. User-supplied nine 240x240 true 1-bit PNG frames are included unchanged in assets/scripture-church-source.zip.
+
+The native render replaces the procedural Utrecht screensaver. Frame 0 plus eight independent sparse byte patches: 36,709 bytes versus 64,800 raw, saving 28,091 bytes of sprite data. No extra framebuffer, no dynamic allocation, no audio work. Foreground-only frame scheduling at nominal 180 ms per frame, 1.62 s loop, uses unsigned elapsed clock and can skip stale frames instead of catch-up renders. The existing 25 ms service and LCD bandwidth guard determine actual presentation. Existing inactivity settings and activity/wake branch retained. CRT effect and preset overlays suppressed during saver display for exact source pixels. The original source frames are not modified; visual continuity is limited to the supplied nine frames.
+
+PASS 518,400 pixels across nine native full-screen renders, exact comparison to independent source PNGs. ASan/UBSan all normal pages, stale popup suppression, invalid frame fallback, clock wrap, skipped frame and 25 ms cadence. PASS 440 native mouth strips, 98,304 engine UI snapshots, nine PCM comparisons with/without mouth polling (14,809,088 individual samples). Audio core, voice model, CXS, native FX, storage and OTA sources byte-identical to V0.52. PASS phrase bank/EDIT long SAVE, QWERTY, actual A/B project codec and interrupted rename tests. PASS installer payload and SHA, stage progress, mock reconnect, tamper rejection. PASS native OTA simulation 2370 requests and trusted loader, protected boot header unchanged. PASS native JieLi build + ABI audit and repeat identical app. 19 audited HAL/boot hashes verified.
+
+App 534,504 bytes (+29,776 vs V0.52); free 47,060 bytes (45.96 KiB). .bss decreases 16 bytes, other non-text section sizes identical. No extra static audio state. Firmware identity FM-1_2717; exact previous boot header and OTA loader; new file without TEST label. README byte-identical to the user's README(6).md. Existing WebInstaller R2 preserved, V0.53 package embedded. User reports testing prior releases on hardware; no physical V0.53 test performed here. No actual CPU/DMA measurement, no guarantee every frame reaches the LCD at 180 ms. No full historical regression rerun.
+
+Raw test output:
+PASS 9 exact native frames, all normal pages, wrap/skip/25ms-clock tests
+PASS all 518400 source pixels exactly identical to native renderer
+audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 440 native rendered frames; 98304 real-engine UI snapshots; audible 38184 SIL 26136 dry 27840 HOLD 5928 diphthong 3258 finished 24768
+PASS 440 native mouth strips exactly equal to supplied 224x30 source PNG
+PASS 440 native mouth frame renders and 39 phoneme pose pairs
+PASS normal 2115584 PCM bytes
+PASS xnormal 2115584 PCM bytes
+PASS grouped 2115584 PCM bytes
+PASS dry 2115584 PCM bytes
+PASS dryshape 2115584 PCM bytes
+PASS held 2115584 PCM bytes
+PASS heldx 2115584 PCM bytes
+PASS multishape 12693504 PCM bytes
+PASS xshape 2115584 PCM bytes
+PASS exact native EDIT branch: tap apply, 650ms hold, release, choose, confirm, replace, HOME held/cancel, empty rejection, late release, time wrap, 2304 slot choices
+PASS QWERTY: insert, middle edit, digits, spaces, backspace, clear, full field, 11000 navigation cases, 24 save routes, 100000 editor events
+PASS independent syllable and sibilance settings survive actual global/preset flash codec and rename
+PASS real A/B catalog: typed name, active/inactive rename, exact project payload preservation, 8 interrupted renames, subsequent save retains name, independent tempo, protected flash
+PASS exact embedded bytes, real package ID/hash, backup consent, mock reboot, tamper rejection and missing edition rejection
+CROSS_OTA_RESULT=0 REQUESTS=2370 COMMITTED=1 BOOT_HEAD_UNCHANGED=1 TRUSTED_STAGED_LOADER=1 OTA_ID=ota-FM-1_015
+README.md: OK

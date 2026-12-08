@@ -1,3 +1,15 @@
+## V0.53 — Eerie Church screensaver
+
+- Replace the Dom Tower / Utrecht screensaver with the nine supplied 240x240 1-bit church frames, in original order, 180 ms each (1.62 s nominal loop).
+- Lossless base-frame plus byte-mask/replacement encoding: 36,709 bytes instead of 64,800 raw bytes. Render directly into the existing framebuffer; no added DSP, buffers or ISR work. Saver-only CRT and popup overlays disabled to preserve the original artwork.
+- Existing idle timeout, wake conditions, LCD band transfers, audio engine, storage format, identity and OTA loader retained.
+- App 534,504 bytes, 47,060 bytes free, static BSS 16 bytes smaller. Native build, repeat build, pixel tests, lip-sync, storage and installer/OTA host regressions passed. Physical LCD timing and DMA not measured for this version. README unchanged.
+
+## V0.52 / WebInstaller R2
+
+- Responsive viewport-fitted installer with a dedicated diagnostics panel and ASCII progress animation. CHECK and WRITE display their actual stage percentage, loader handoff is indeterminate, and WRITE completion remains separate from reboot verification.
+- Firmware filename and installer labels no longer use TEST. User reports testing each iteration on their own FM-1; independent hardware verification is not claimed. Existing firmware bytes, identity, README and transport safety checks remain unchanged.
+
 ## V0.52 — Phonetic lip sync
 
 - Replace the old wall-clock mouth loop on PLAY, SOUND SHAPE, ENV, LFO and GLIDE with the supplied 224x30 1-bit phonetic sprites. All 39 English phones and REST mapped to 16 shared poses, five diphthong intermediate poses and 70 selected direct transitions. Exact black margins restored; no scaling, dithering or decoder on FM-1.

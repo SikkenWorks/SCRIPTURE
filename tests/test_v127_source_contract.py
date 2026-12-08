@@ -11,7 +11,7 @@ assert 'ru_sub_blend_amount[z]+alg' in b and 'ru_help_scroll+alg' in b
 assert 'ru_saver_delay_seconds[ru_saver_delay_index]*1000u' in b
 assert 'native_seq_run||native_seq_recording' in b
 assert 'int visible=v->seq_length<16u?' in ui
-assert 'ru_crack_saver' in ui and 'if(v->saver_active)' in ui
+assert 'scr_church_render' in ui and 'v->saver_active' in ui
 assert 'RU_SETTINGS_MAGIC' in store and 'ru_vol_transfer_preferences' in store
 assert 'ru_vol_scan(io,source_bank,&vol,&autosave,&saver,&seconds,&boot,0,&crt,&done,0)' in store
 assert 'ru_preset_assign_pair_scan(io,source_bank,&mapping,&growl,&usb_rate48,&mapping_present,&touch)' in store

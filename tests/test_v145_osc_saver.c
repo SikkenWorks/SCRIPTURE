@@ -43,17 +43,12 @@ int main(void){
  /* Both new types fade down before switching to an older type. */
  for(int i=0;i<80;i++)ru_sub_tick(&a,1u,1u,50u,20u,6000000u,58u,50u,52u,68u);
  assert(a.running_type==1u && a.mix>0u);
- /* End-of-animation pause, reverse playback and continuous repeat. */
- uint8_t frame=0,reverse=0;uint32_t hold=0,now=0;
- for(int i=0;i<63;i++){
-  now+=150;assert(ru_saver_step(&frame,&reverse,&hold,now)==1u);
+ /* Current SCRIPTURE saver: 9 sequential poses, 180ms each. */
+ uint8_t frame=0;uint32_t last=0;
+ for(uint32_t i=1;i<=27;i++){
+  assert(!ru_saver_step(&frame,&last,i*180u-1u));
+  assert(ru_saver_step(&frame,&last,i*180u));assert(frame==i%9u);
  }
- assert(frame==63 && hold==now+2200 && !reverse);
- now+=2000;assert(!ru_saver_step(&frame,&reverse,&hold,now));assert(frame==63);
- now+=300;assert(!ru_saver_step(&frame,&reverse,&hold,now));assert(reverse);
- for(int i=0;i<63;i++){now+=150;assert(ru_saver_step(&frame,&reverse,&hold,now)==1u);}
- assert(frame==0 && !reverse && !hold);
- now+=150;assert(ru_saver_step(&frame,&reverse,&hold,now)==1u);assert(frame==1);
- puts("PASS V1.45: main oscillator bit, old project default, SQUARE/SAW subs, mip samples, screensaver forward/hold/reverse/loop");
+ puts("PASS oscillator, sub state and SCRIPTURE saver loop");
  return 0;
 }

@@ -10,7 +10,7 @@
 #include "rupture_help_cards.h"
 #include "rupture_welcome.h"
 #include "rupture_bug_qr.h"
-#include "rupture_utrecht_art.h"
+#include "scripture_church_frames.h"
 #include "rupture_eq2.h"
 #include "rupture_eq2_tables.h"
 #include "rupture_dam_sprites.h"
@@ -748,129 +748,8 @@ static void ru_brand(const RuState *v){
  * in the UI loop. No DSP, additional framebuffer, floats, heap or random IO.
  * A single deterministic frame reaches the final hold state at frame 63. */
 static void ru_clr(int x,int y){if((unsigned)x>=240u||(unsigned)y>=240u)return;uint32_t i=(uint32_t)y*240u+(uint32_t)x;ru_bits[i>>3]&=(uint8_t)~(0x80u>>(i&7));}
-/* V1.50: Utrecht screensaver rupture extended through the street, behind the
- * front houses and up through the Dom Tower. One cracked tower half sinks a
- * few pixels at the peak of the animation. The saver still uses no extra full
- * screen framebuffers or sprite sheets: everything is drawn procedurally in the
- * existing UI loop and then reversed by the established saver state machine. */
-static uint32_t ru_land_hash(uint32_t x,uint32_t y){
- uint32_t n=x*0x45d9f3bu+y*0x9e3779b9u+0x1f123bb5u;
- n^=n>>15;n*=0x2c1b3c6du;return n^(n>>12);
-}
-static int ru_city_pixel(int x,int y){
- if((unsigned)x>=240u||(unsigned)y>=RU_UTRECHT_HEIGHT)return 0;
- return !!(ru_utrecht_city[(uint32_t)y*30u+((uint32_t)x>>3)]&(uint8_t)(128u>>(x&7)));
-}
-static int ru_tower_center(int y){
- return y<80?121:(y<130?120:119);
-}
-static int ru_tower_sink_region(int x,int y){
- if(y<3||y>118||x<110||x>138||!ru_city_pixel(x,y))return 0;
- return x>=ru_tower_center(y);
-}
-static int ru_city_fault_x(int y){
- if(y>=171){
-  int ry=y-171;
-  return 119+((ry/11)%4-1)*3;
- }
- if(y>=145)return 118+((170-y)/8)%2-((170-y)/13)%2;
- if(y>=115)return 118+((145-y)/10);
- if(y>=80)return 119+(((115-y)/9)&1);
- if(y>=50)return 120+(((80-y)/8)%2);
- if(y>=20)return 121-(((50-y)/9)%2);
- return 122;
-}
-static int ru_crack_hidden_by_houses(int x,int y){
- return y>=118&&y<=156&&x>=105&&x<=136;
-}
-/* Cityscape directly sourced from the author's monochrome Utrecht art.
- * The foreground street fractures first; then the rupture threads upward
- * behind the front houses and finally tears through the Dom Tower itself. */
+/* SCRIPTURE: exact full-screen church frames; foreground UI only. */
 static const uint16_t ru_saver_time_values[8]={15u,30u,45u,60u,90u,120u,180u,300u};
-static void ru_crack_saver(uint8_t frame){
- int phase=frame<6u?0:(int)frame-6;
- int depth=phase>47?47:phase;
- int opening=depth>0?(1+depth*75/47):0;
- int tower_sink=0;
- if(depth>40){
-  tower_sink=1+((depth-41)*4)/6;
-  if(tower_sink>5)tower_sink=5;
- }
- /* Draw the static Utrecht skyline, but keep the moving tower half back so it
-  * can be re-plotted a few pixels lower once the crack reaches the tower. */
- for(int y=0;y<RU_UTRECHT_HEIGHT;y++)for(int x=0;x<240;x++){
-  if(!ru_city_pixel(x,y))continue;
-  if(tower_sink&&ru_tower_sink_region(x,y))continue;
-  ru_set(x,y);
- }
- if(tower_sink)for(int y=0;y<RU_UTRECHT_HEIGHT;y++)for(int x=0;x<240;x++)
-  if(ru_tower_sink_region(x,y)&&y+tower_sink<RU_UTRECHT_HEIGHT &&
-     !ru_crack_hidden_by_houses(x,y+tower_sink))ru_set(x,y+tower_sink);
- /* Cobblestone street and opening ravine in the foreground. */
- for(int y=171;y<240;y++){
-  int ry=y-171,center=119+((ry/11)%4-1)*3;
-  int wid=opening?(opening*(ry+9)/75):0;
-  if(wid>87)wid=87;
-  for(int x=0;x<240;x++){
-   int side=x<center?-1:1;
-   int distance=x>center?x-center:center-x;
-   if(wid&&distance<wid)continue;
-   int shifted=x-side*(wid/2);
-   int rowheight=(y<188?5:y<211?7:9);
-   int seam=((shifted+(((ry/rowheight)&1)*9))%17)==0||ry%rowheight==0;
-   if(!seam||(ru_land_hash((uint32_t)(shifted+250),(uint32_t)y)&31u)==0u)ru_set(x,y);
-   if(wid&&distance>=wid&&distance<wid+3){
-    if((y/6)%3!=1)ru_set(x,y);
-   }
-   if(wid&&distance>=wid+4&&distance<wid+12&&y>184&&((y+shifted/9)%21)<2)ru_set(x,y);
-  }
- }
- if(depth){
-  /* Advance the fracture upward through the city and tower. Lower houses hide
-   * a section of it so the split feels like it continues behind them. */
-  int head_y=171-(depth>18?(depth-18)*6:0); if(head_y<8)head_y=8;
-  for(int y=head_y;y<171;y++){
-   int x=ru_city_fault_x(y);
-   if(depth<=18||ru_crack_hidden_by_houses(x,y))continue;
-   int width=1;
-   if(y<118&&depth>18)width=(depth>28&&y<110)?2:1;
-   if(y>=145&&depth>10)width=2;
-   for(int dx=-width;dx<=width;dx++)ru_clr(x+dx,y);
-   /* Small side branches in the city and tower area. */
-   if(y<118&&depth>22&&(y%11)==0){
-    int dir=((y/11)&1)?1:-1;
-    int bx=x+dir*(1+(depth-22)/10);
-    int by=y+2;
-    for(int t=0;t<4;t++)if(!ru_crack_hidden_by_houses(bx+dir*t,by+t/2))ru_clr(bx+dir*t,by+t/2);
-   }
-  }
-  /* Zigzag fracture branches around the road opening itself. */
-  for(int k=0;k<8;k++){
-   int y=182+k*8;int center=119+(((y-171)/11)%4-1)*3;
-   int half=(opening*(y-162))/75;
-   int dir=(k&1)?1:-1;
-   int x=center+dir*(half+2);
-   int span=(depth*3/2)-(k*3);if(span>32)span=32;
-   if(span>0){
-    int x1=x+dir*span,y1=y-4+(k%3)*3;
-    int dx=x1>x?x1-x:x-x1,dy=y1>y?y-y1:y1-y;
-    int sx=x<x1?1:-1,sy=y<y1?1:-1,err=dx+dy;
-    for(;;){
-     ru_clr(x-1,y);ru_clr(x,y);ru_clr(x+1,y);
-     if(x==x1&&y==y1)break;
-     int e=err*2;if(e>=dy){err+=dy;x+=sx;}if(e<=dx){err+=dx;y+=sy;}
-    }
-   }
-  }
-  /* Tiny bits of tower masonry drift downward after the split opens up. */
-  if(depth>18)for(int k=0;k<10;k++){
-   int sx=124+(k%3);int sy=92+(k*7)%38;
-   int yy=sy+tower_sink+((depth-18)*(1+(k%2)))/10;
-   int xx=sx+((k&1)?1:-1)*(k%2);
-   ru_set(xx,yy);if((k%3)==0)ru_set(xx,yy+1);
-  }
- }
-}
 static const char ru_about_text[]=
  "RUPTURE SCRIPTURE is a monophonic CXS and formant voice instrument. EDIT opens original text; SAVE applies phonemes; hold SAVE to store a phrase in the bank; SEL toggles detailed phonemes on SCRIPT. SELECT controls CXS FORMANT, ALGORITHM controls HUMAN BLEND. Shared 100 percent budget; last turned knob takes priority. On CHARACTER, SELECT controls roughness. Pronunciation is approximate.\n\n"
  "The idea had been brewing for a long time. Last year, I built my first attempt: a Teensy 4.0 mono bass synth with mechanical keyboard keys, a custom PCB, and a 3D-printed enclosure. A hands-on project that brought the idea to life, but still left me wanting to take it further.\n\n"
@@ -1034,7 +913,7 @@ choices:
  ru_center("TURN SELECT   SEL OK",120,204,1);
  ru_rect(7,226,226,1);ru_center("SCRIPTURE FIRST RUN",120,232,1);
 }
-static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;ru_clear();if(v->page==RU_PAGE_WELCOME){ru_welcome_draw(v);return;}if(v->saver_active){ru_crack_saver(v->saver_frame);return;}uint8_t page=v->page;if(page==RU_PAGE_LOADING){ru_brand(v);return;}const char *t=(page==RU_PAGE_SAFE&&v->audio_fault)?"AUDIO FAULT":(page<RU_PAGE_COUNT?ru_page_names[page]:"RUPTURE");if(page==RU_PAGE_FX)t=v->word_tab==1u?"WORD CROSSFADES":v->word_tab==2u?"SYLLABLE CROSSFADES":v->word_tab==3u?"SIBILANCE":"WORD ADSR";ru_header(t,v);
+static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;if(v->saver_active && v->page!=RU_PAGE_WELCOME){scr_church_render(v->saver_frame,ru_bits);return;}ru_clear();if(v->page==RU_PAGE_WELCOME){ru_welcome_draw(v);return;}uint8_t page=v->page;if(page==RU_PAGE_LOADING){ru_brand(v);return;}const char *t=(page==RU_PAGE_SAFE&&v->audio_fault)?"AUDIO FAULT":(page<RU_PAGE_COUNT?ru_page_names[page]:"RUPTURE");if(page==RU_PAGE_FX)t=v->word_tab==1u?"WORD CROSSFADES":v->word_tab==2u?"SYLLABLE CROSSFADES":v->word_tab==3u?"SIBILANCE":"WORD ADSR";ru_header(t,v);
  if(page==RU_PAGE_BUG_REPORT){ru_bug_qr();return;}
  if(page==RU_PAGE_MENU){
  static const char *const options[]={"FILTER","ADSR","LFO","WORD ADSR","SEQUENCER","ARPEGGIATOR","SCALE GUIDE","KEYLOCK","NOTE MEMORY","GLIDE","PROJECTS","MIDI"};
@@ -1321,7 +1200,7 @@ static void ru_render_raw(const RuState *v){ru_intro_logo_pending=0u;ru_clear();
   ru_line(12,65,228,65);
   const char *const names[]={"FIRMWARE","IDENTITY","USB LINK","BATT BAND",
    "STORAGE","PROJECT SLOTS","DSP MAX","DMA LATE"};
-  const char *const vals[]={"V0.52","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
+  const char *const vals[]={"V0.53","FM-1_2717",v->system_usb?"CONNECTED":"DISCONNECTED",
    "",v->system_storage_ok?"READY":v->system_storage_empty?"EMPTY":"CHECK STORAGE",
    "","",""};
   for(int i=0;i<8;i++){
@@ -1804,6 +1683,7 @@ static void ru_tour_overlay(const RuState *v){
 }
 static void ru_render(const RuState *v){
  ru_render_raw(v);
+ if(v->saver_active && v->page!=RU_PAGE_WELCOME)return;
  if(v->welcome_phase==RU_WELCOME_TOUR && v->page!=RU_PAGE_WELCOME)
   ru_tour_overlay(v);
  if(v->preset_popup_visible && ru_preset_assign_valid(v->preset_assign)){

@@ -1,9 +1,26 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>RUPTURE SCRIPTURE | WebInstaller</title><style>
-*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font:14px monospace}main{max-width:800px;margin:5vh auto;padding:18px}h1{font-size:42px;letter-spacing:6px;margin:0}p{line-height:1.6}.panel{border:1px solid white;padding:22px;margin-top:22px}a{color:white}button,select{font:inherit;border:1px solid white;padding:12px;background:#000;color:#fff;cursor:pointer}button:disabled{opacity:.4;cursor:default}button:hover:not(:disabled){background:white;color:black}.grid{display:flex;gap:9px;flex-wrap:wrap}progress{width:100%;height:20px;accent-color:white}#log{height:190px;overflow:auto;white-space:pre-wrap;word-break:break-word;border-top:1px dashed white;padding-top:10px;color:#fff}#status{min-height:24px;font-weight:bold}small{color:#fff}code{overflow-wrap:anywhere}
-.install-result{margin:16px 0;padding:15px;border:1px solid white;border-left:5px solid white;background:#101010;line-height:1.6}.install-result strong{letter-spacing:1px}.install-result.pending{border-style:dashed}.install-result.pending #result-title{color:#ddd}#progress-percent{float:right}#verify-retry{margin-top:10px}
-.firmware-edition{display:block;margin:17px 0 9px;font-weight:bold}#firmware-choice{width:100%;margin:0 0 14px}.experiment-warning{border:2px solid #ff8a65;color:#ffd8c8;padding:14px;background:#24100c;line-height:1.5}.experimental-ack{display:block;padding:10px;border:1px solid #ff8a65;color:#ffd8c8}
-</style></head><body><main><h1>RUPTURE<br>SCRIPTURE</h1><p>SPEAK. SING. DISTORT.</p><p>SIKKENWORKS · BORN OUT OF PASSION.</p><div class="panel"><h2>FIRMWARE / __SCRIPTURE_VERSION__</h2><label class="firmware-edition" for="firmware-choice">CHOOSE FIRMWARE EDITION</label><select id="firmware-choice" aria-label="Firmware edition"><option value="stable" selected>__SCRIPTURE_VERSION__ · SINGLE CORE TEST BUILD</option></select><p>IDENTITY: <strong>FM-1_2717</strong><br>PACKAGE: <span id="firmware-size"></span><br>SHA-256: <code id="hash"></code></p><p id="status">Validating embedded firmware…</p><div class="grid"><button id="connect" disabled>CONNECT FM1</button><button id="install" disabled>INSTALL FIRMWARE</button><a id="firmware-download" hidden>DOWNLOAD .FWSC</a></div><div id="pair-picker" hidden><p>Choose the FM1 MIDI pair:</p><select id="pair"></select><button id="choose-pair">IDENTIFY</button></div><p><label><input type="checkbox" id="confirm"> I have backed up my projects and verified that I can recover my FM1.</label></p><p><small>Requires desktop Chrome or Edge, Web MIDI SysEx and an HTTPS or localhost page. Firmware update proceeds only after the connected FM1 approves CHECK. The existing trusted OTA loader performs WRITE. This build has not been validated on physical FM1 hardware. No CORE2 edition is included. Back up projects before installing.</small></p><p>UPDATE PROGRESS <strong id="progress-percent" aria-live="off">0%</strong></p><progress id="progress" value="0" max="100"></progress><p id="phase" aria-live="polite"></p>
-<div id="install-result" class="install-result" hidden role="status" aria-live="polite"><div><strong id="result-icon">✓</strong> <strong id="result-title">INSTALLATION COMPLETE</strong></div><p id="result-detail"></p><button id="verify-retry" type="button" hidden>CHECK FM1 CONNECTION AGAIN</button><button id="manual-confirm" type="button" hidden>I SEE __SCRIPTURE_VERSION__ RUNNING ON MY FM1</button></div><div id="log"></div></div><p><small>Felucca MIDI/OTA foundation: Leo Kuroshita / Hügelton Instruments, GPL-3.0. Full credits are in README.md.</small></p></main>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark"><title>SCRIPTURE / Firmware Installer</title>
+<style>
+:root{color-scheme:dark;--bg:#090909;--panel:#111;--line:#333;--fg:#f4f4f4;--muted:#a6a6a6;--accent:#d1ff80;--warn:#ffd18d;font:13px/1.45 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--fg)}main{width:min(1180px,100%);height:100vh;height:100dvh;margin:auto;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:14px;padding:clamp(10px,2.4vh,24px) clamp(12px,3vw,34px)}header{display:flex;align-items:end;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:12px}h1{font-size:clamp(25px,4.5vw,51px);line-height:.95;letter-spacing:-.07em;margin:4px 0 7px;font-weight:900}h2,p{margin:0}h2{font-size:11px;letter-spacing:.13em;color:var(--muted);font-weight:600}.eyebrow,.meta-label{color:var(--muted);font-size:10px;letter-spacing:.12em;text-transform:uppercase}.brand{text-align:right;white-space:nowrap;font-size:11px;color:var(--muted)}.brand strong{color:var(--fg);font-size:12px;letter-spacing:.12em}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;min-height:0}.panel{min-width:0;min-height:0;background:var(--panel);border:1px solid var(--line);padding:clamp(10px,2vh,20px);display:flex;flex-direction:column;gap:12px}.release{display:flex;align-items:center;justify-content:space-between;gap:8px}.version{font-size:clamp(22px,3vw,34px);line-height:1;font-weight:bold;letter-spacing:-.06em}.tag{border:1px solid var(--line);padding:4px 7px;color:var(--muted);font-size:10px;white-space:nowrap}.metadata{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border-top:1px solid var(--line);padding-top:10px}.metadata>div{min-width:0}.metadata .wide{grid-column:1/-1}#hash{display:block;color:var(--muted);font-size:10px;overflow-wrap:anywhere;line-height:1.35;user-select:text}#status{color:var(--fg);border-left:2px solid var(--accent);padding:5px 8px;max-height:68px;overflow:auto;overflow-wrap:anywhere;min-height:30px;font-weight:bold}.grid{display:flex;flex-wrap:wrap;gap:7px}.grid button{flex:1;white-space:nowrap}button,select,.download{font:inherit;border:1px solid #575757;background:#181818;color:var(--fg);padding:9px 10px;cursor:pointer;text-decoration:none;min-width:0}button:hover:not(:disabled),.download:hover{border-color:var(--accent);color:var(--accent)}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}button:disabled{opacity:.4;cursor:default}#install{background:var(--accent);color:#141b0b;border-color:var(--accent);font-weight:900}#install:hover:not(:disabled){background:#e5ffbd;color:#101010}.download{font-size:11px;white-space:nowrap}.ack{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:var(--muted);cursor:pointer}input[type=checkbox]{accent-color:var(--accent);margin:2px 0 0;flex:none;width:15px;height:15px}.hint{font-size:10px;color:var(--muted);line-height:1.4}.progress-panel{border-top:1px solid var(--line);padding-top:11px;display:grid;gap:7px}.progress-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}#progress-percent{font-weight:bold;font-size:30px;line-height:1;letter-spacing:-.06em;color:var(--accent);font-variant-numeric:tabular-nums}#stage-label{font-size:11px;color:var(--fg);font-weight:bold;letter-spacing:.08em}#progress{width:100%;padding:10px 6px;border:1px solid var(--line);background:#080808;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:clamp(9px,1.3vw,15px);line-height:1;white-space:pre;color:#535353;user-select:none;letter-spacing:0}#ascii-fill{color:var(--accent)}#ascii-rest{color:#555}#phase{font-size:11px;color:var(--muted);min-height:2.8em;max-height:4.2em;overflow:auto;overflow-wrap:anywhere}.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.steps span{font-size:9px;white-space:nowrap;border-top:2px solid var(--line);padding-top:5px;color:var(--muted)}.steps span.active{border-color:var(--accent);color:var(--accent)}.steps span.past{border-color:#869f64;color:var(--fg)}.log-heading{display:flex;justify-content:space-between;align-items:center;gap:10px}.log-heading button{font-size:10px;padding:5px 8px}#log{flex:1;min-height:44px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;color:#bcbcbc;background:#080808;border:1px solid #252525;padding:10px;font-size:11px;line-height:1.55;scrollbar-color:#555 #111;user-select:text}.install-result{border:1px solid var(--line);border-left:2px solid var(--accent);padding:9px;display:grid;gap:6px;min-height:0}.install-result.pending{border-left-color:var(--warn)}#result-title{font-size:11px}#result-detail{color:var(--muted);font-size:11px;max-height:6em;overflow:auto;overflow-wrap:anywhere}.install-result button{font-size:10px;padding:6px 8px}#pair-picker{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#pair-picker p{grid-column:1/-1;color:var(--muted);font-size:10px}footer{display:flex;justify-content:space-between;gap:12px;color:var(--muted);font-size:10px}footer a{color:var(--muted)}
+@media(max-height:760px){main{gap:9px;padding-top:10px;padding-bottom:10px}header{padding-bottom:8px}.panel{gap:8px;padding:12px}.progress-panel{gap:5px;padding-top:8px}.metadata{padding-top:6px}.version{font-size:25px}h1{font-size:38px}.hint{line-height:1.25}#progress{padding:8px 4px}#progress-percent{font-size:25px}button,select,.download{padding:7px 8px}}
+@media(max-height:620px) and (min-width:701px){main{gap:6px;padding:7px 14px}header{padding-bottom:5px}h1{font-size:30px;margin:2px 0}.panel{gap:5px;padding:8px}.metadata{gap:3px 8px;padding-top:4px}#status{max-height:42px;padding:3px 6px;min-height:24px}.hint{font-size:9px}.progress-panel{gap:4px;padding-top:5px}#phase{min-height:1.4em;max-height:2.8em}.steps span{padding-top:3px}#progress{padding:6px 4px}#progress-percent{font-size:23px}footer{font-size:9px}}
+@media(max-width:700px){main{gap:8px;padding:10px;grid-template-rows:auto minmax(0,1fr) auto}.workspace{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:7px}.panel{padding:9px;gap:6px}header{padding-bottom:7px}h1{font-size:32px}.brand{font-size:9px}.brand strong{font-size:10px}.version{font-size:24px}.metadata{gap:4px;padding-top:5px}.progress-panel{padding-top:6px;gap:4px}#progress{font-size:12px;padding:7px 4px}#progress-percent{font-size:25px}#phase{min-height:1.4em;max-height:2.8em}.hint{font-size:10px}footer{font-size:9px;gap:4px;flex-wrap:wrap}#log{min-height:28px;padding:6px}#result-detail{max-height:3.5em}.install-result{padding:6px;gap:3px}.log-heading{gap:5px}.grid button{font-size:11px}.download{font-size:10px}}
+/* On genuinely tiny or zoomed viewports, allow page access rather than clip controls. */
+@media(max-height:475px) and (min-width:701px){main{min-height:490px;height:auto}.workspace{min-height:390px}}@media(max-height:680px) and (max-width:700px){main{min-height:680px;height:auto}.workspace{min-height:570px}}
+</style></head><body><main>
+<header><div><div class="eyebrow">M-VAVE FM-1 / Firmware updater</div><h1>SCRIPTURE</h1><p class="hint">SPEAK. SING. SYNTHESIZE.</p></div><div class="brand"><strong>SIKKENWORKS</strong><br>BORN OUT OF PASSION.</div></header>
+<div class="workspace"><section class="panel" aria-label="Firmware and installation"><div class="release"><div><h2>FIRMWARE RELEASE</h2><div class="version">__SCRIPTURE_VERSION__</div></div><span class="tag">SINGLE CORE</span></div>
+<select id="firmware-choice" aria-label="Firmware edition" hidden><option value="stable" selected>__SCRIPTURE_VERSION__ · FIRMWARE</option></select>
+<div class="metadata"><div><div class="meta-label">Device identity</div><strong>FM-1_2717</strong></div><div><div class="meta-label">Package</div><span id="firmware-size">—</span></div><div class="wide"><div class="meta-label">SHA-256 / package integrity</div><code id="hash">—</code></div></div>
+<p id="status" role="status">Validating embedded firmware…</p><div class="grid"><button id="connect" disabled>CONNECT FM1</button><button id="install" disabled>INSTALL FIRMWARE</button><a class="download" id="firmware-download" hidden>↓ FWSC</a></div>
+<div id="pair-picker" hidden><p>Choose the FM1 MIDI pair:</p><select id="pair" aria-label="MIDI pair"></select><button id="choose-pair">IDENTIFY</button></div>
+<label class="ack"><input type="checkbox" id="confirm"><span>I have backed up my projects and have a working FM1 recovery method.</span></label>
+<p class="hint">Desktop Chrome / Edge · Web MIDI + SysEx · HTTPS or localhost. Keep USB and power connected. The FM1 must approve CHECK before WRITE.</p>
+<div class="progress-panel"><div class="progress-heading"><div><h2>UPDATE PROGRESS</h2><span id="stage-label">READY</span></div><strong id="progress-percent">0%</strong></div><div id="progress" role="progressbar" aria-label="Current update stage progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span>[</span><span id="ascii-fill"></span><span id="ascii-rest">................................</span><span>]</span></div><p id="phase" aria-live="polite">Waiting for connection.</p><div class="steps" aria-label="Update stages"><span data-stage="check">01 CHECK</span><span data-stage="loader">02 LOADER</span><span data-stage="write">03 WRITE</span><span data-stage="reboot">04 REBOOT</span></div></div></section>
+<section class="panel" aria-label="Diagnostic log"><div class="log-heading"><h2>ACTIVITY / DIAGNOSTICS</h2><button id="save-log" type="button">↓ SAVE LOG</button></div>
+<div id="install-result" class="install-result" hidden role="status" aria-live="polite"><div><strong id="result-icon">✓</strong> <strong id="result-title">INSTALLATION COMPLETE</strong></div><p id="result-detail"></p><div class="grid"><button id="verify-retry" type="button" hidden>CHECK CONNECTION AGAIN</button><button id="manual-confirm" type="button" hidden>CONFIRM __SCRIPTURE_VERSION__ ON FM1</button></div></div>
+<div id="log" role="region" aria-label="Scrollable diagnostic log" tabindex="0"></div></section></div>
+<footer><span>Felucca MIDI/OTA: Leo Kuroshita / Hügelton Instruments · GPL-3.0</span><span>SIKKENWORKS / <a href="https://github.com/SikkenWorks" target="_blank" rel="noopener noreferrer">PROJECTS</a></span></footer></main>
 <script id="firmware" type="application/octet-stream">__SCRIPTURE_FW_BASE64__</script>
 <script>/* SPDX-License-Identifier: GPL-3.0-only
  * SCRIPTURE WebInstaller, adapted from RUPTURE V2.1.5 - SikkenWorks, 2026.
@@ -321,7 +338,7 @@ class Engine {
     while(Date.now()-start<ms){
       if(opts.phaseLabel&&Date.now()-lastHeartbeat>=8000){
         const elapsed=Date.now()-start;
-        this.progress('loader',Math.min(95,Math.floor(95*elapsed/ms)),opts.phaseLabel+' · '+Math.ceil((ms-elapsed)/1000)+'s remaining');
+        this.progress('loader',0,opts.phaseLabel+' · '+Math.ceil((ms-elapsed)/1000)+'s remaining');
         this.log('Waiting for OTA USB-MIDI enumeration ('+Math.round(elapsed/1000)+'s).');
         lastHeartbeat=Date.now();
       }
@@ -560,32 +577,64 @@ root.ETCHOta=api;
    verify the exact local package hash and device identity before any write. */
 const PKG_HASH='__SCRIPTURE_FW_HASH__';const PKG_LEN=__SCRIPTURE_FW_LENGTH__;
 const FW_EDITIONS=Object.freeze({
- stable:Object.freeze({source:'firmware',hash:PKG_HASH,size:PKG_LEN,file:'__SCRIPTURE_FW_FILE__',label:'SINGLE CORE TEST'})
+ stable:Object.freeze({source:'firmware',hash:PKG_HASH,size:PKG_LEN,file:'__SCRIPTURE_FW_FILE__',label:'FIRMWARE'})
 });
 const $=id=>document.getElementById(id);let access=null,engine=null,connected=null,pkg=null,busy=false;
 let loadTicket=0,downloadUrl=null;
-const log=s=>{$('log').textContent+='['+new Date().toLocaleTimeString()+'] '+s+'\n';$('log').scrollTop=$('log').scrollHeight;};
-let lastDisplayedProgress=0, postBootPending=false, transferComplete=false;
+const log=s=>{const el=$('log');const follow=el.scrollHeight-el.scrollTop-el.clientHeight<24;el.append(document.createTextNode('['+new Date().toLocaleTimeString()+'] '+s+'\n'));if(follow)el.scrollTop=el.scrollHeight;};
+let postBootPending=false, transferComplete=false;
+const BAR_CELLS=32, frames='|/-\\', moving=['#','=','+','%'];
+let visualStage='ready', visualPercent=0, visualTick=0, visualTimer=null, lastStageLog='';
+const stageNames={ready:'READY',check:'01 / CHECK',loader:'02 / USB HANDOFF',write:'03 / WRITE',reboot:'04 / REBOOT',done:'TRANSFER COMPLETE',transferred:'TRANSFER COMPLETE',stopped:'STOPPED'};
+function paintProgress(){
+ const active=visualStage==='check'||visualStage==='write'||visualStage==='loader'||visualStage==='reboot';
+ const waiting=visualStage==='loader';
+ const filled=Math.floor(visualPercent*BAR_CELLS/100);
+ let fill='',rest='';
+ if(waiting){
+   // Moving glyphs indicate activity, not measurable bytes or flash progress.
+   const head=visualTick%BAR_CELLS;
+   rest=Array.from({length:BAR_CELLS},(_,i)=>i===head?frames[visualTick%4]:'.').join('');
+ }else{
+   fill=Array.from({length:filled},(_,i)=>active&&visualPercent<100?moving[(i+visualTick)%moving.length]:'#').join('');
+   rest='.'.repeat(BAR_CELLS-filled);
+   if(active&&filled===0)rest=frames[visualTick%4]+rest.slice(1);
+ }
+ $('ascii-fill').textContent=fill;$('ascii-rest').textContent=rest;
+}
+function setVisual(name,value){
+ visualStage=name;visualPercent=Math.floor(Math.max(0,Math.min(100,Number(value)||0)));
+ $('stage-label').textContent=stageNames[name]||name.toUpperCase();
+ const waiting=name==='loader';const meter=$('progress');
+ $('progress-percent').textContent=waiting?'--':visualPercent+'%';
+ if(waiting)meter.removeAttribute('aria-valuenow');else meter.setAttribute('aria-valuenow',String(visualPercent));
+ meter.setAttribute('aria-valuetext',waiting?'Waiting for OTA loader':visualPercent+'% · '+(stageNames[name]||name));
+ const order=['check','loader','write','reboot'];const index=name==='done'||name==='transferred'?4:order.indexOf(name);
+ document.querySelectorAll('[data-stage]').forEach((el,i)=>{el.classList.toggle('active',i===index);el.classList.toggle('past',i<index);});
+ const animate=['check','loader','write','reboot'].includes(name)&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ if(animate&&visualTimer===null)visualTimer=setInterval(()=>{visualTick++;paintProgress();},120);
+ if(!animate&&visualTimer!==null){clearInterval(visualTimer);visualTimer=null;}
+ paintProgress();
+}
 function stage(name,value,message){
+ // CHECK and WRITE display the very same measured phase percentage as the log.
+ // USB handoff is indeterminate. 100% WRITE requires the loader acknowledgement.
+ const percent=['reboot','done','transferred'].includes(name)?100:Math.max(0,Math.min(100,Number(value)||0));
+ setVisual(name,percent);
  $('phase').textContent=message||name;
- // Acknowledged transfer is complete at 100%, even if post-reboot identity
- // cannot be read. Verified status remains visibly separate from transfer status.
- let next=lastDisplayedProgress;
- if(name==='check')next=Math.min(19,Math.max(0,value)*.19);
- else if(name==='loader')next=20;
- else if(name==='write')next=20+Math.min(75,Math.max(0,value)*.75);
- else if(name==='reboot'||name==='done'||name==='transferred')next=100;
- lastDisplayedProgress=Math.max(lastDisplayedProgress,next);
- $('progress').value=lastDisplayedProgress;
- $('progress-percent').textContent=Math.floor(lastDisplayedProgress)+'%';
- $('progress').setAttribute('aria-valuetext',message||name);
+ if(['check','loader','write'].includes(name))$('status').textContent='UPDATE IN PROGRESS · '+stageNames[name];
+ if(name==='reboot')$('status').textContent='TRANSFER COMPLETE · WAITING FOR FM1';
+ const key=name+':'+(name==='loader'?(message||''):Math.floor(percent));
+ if(key!==lastStageLog){log(name+': '+(message||''));lastStageLog=key;}
  if(name==='reboot'){
    transferComplete=true;
-   $('progress').parentElement.classList.add('complete');
    outcome('checking','The OTA loader confirmed the full firmware transfer. Waiting for the FM1 to reconnect and answer a read-only identity query.');
  }
- log(name+': '+(message||''));
 }
+$('save-log').onclick=()=>{
+ const url=URL.createObjectURL(new Blob([$('log').textContent],{type:'text/plain;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='SCRIPTURE-__SCRIPTURE_VERSION__-diagnostic.log';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function outcome(mode,detail){
  const panel=$('install-result');panel.hidden=false;
  const success=mode==='verified'||mode==='manual';
@@ -632,7 +681,7 @@ async function load(){
   if(product!=='FM-1_2717')throw Error('Firmware identity mismatch.');
   pkg={raw,hash,product,kind:'rupture',image:ota.logicalImage(raw),edition,label:choice.label};
   $('hash').textContent=hash;
-  $('firmware-size').textContent=(raw.length/1024).toFixed(1)+' KiB · '+choice.label;
+  $('firmware-size').textContent=(raw.length/1024).toFixed(1)+' KiB';
   $('status').textContent=choice.label+' package verified. '+'Ready to connect.';
   if(d){
    if(downloadUrl)URL.revokeObjectURL(downloadUrl);
@@ -665,8 +714,7 @@ $('connect').onclick=connect;
 $('firmware-choice').onchange=()=>{if(!busy&&!postBootPending)void load();};
 $('install').onclick=async()=>{if(busy||!pkg||!connected)return;if(!$('confirm').checked){$('status').textContent='Confirm your backup and recovery preparation.';return;}
  if(!confirm('Install RUPTURE SCRIPTURE __SCRIPTURE_VERSION__ '+pkg.label+' on the connected FM1?'))return;
- lastDisplayedProgress=0;transferComplete=false;$('progress').value=0;$('progress-percent').textContent='0%';
- $('progress').parentElement.classList.remove('complete');
+ transferComplete=false;lastStageLog='';setVisual('ready',0);
  $('install-result').hidden=true;postBootPending=false;busy=true;$('install').disabled=true;$('connect').disabled=true;$('firmware-choice').disabled=true;
  try{
    const result=await engine.install(connected,pkg);
@@ -679,7 +727,7 @@ $('install').onclick=async()=>{if(busy||!pkg||!connected)return;if(!$('confirm')
      unverifiedPostBoot('Post-reboot verification could not finish: '+e.message);
    }else{
      $('status').textContent='INSTALLATION STOPPED · '+e.message;
-     $('phase').textContent='Update stopped before confirmed transfer completion';
+     setVisual('stopped',visualPercent);$('phase').textContent='Update stopped before confirmed transfer completion';
      log('STOP: '+e.message);
    }
  }
